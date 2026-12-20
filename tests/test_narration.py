@@ -362,11 +362,40 @@ class TestAddFeatures:
         assert len(out) == len(sample_rows)
         assert out["amount"].tolist() == sample_rows["amount"].tolist()
 
-    def test_counterparty_ref_prefers_the_handle(self, sample_rows):
-        """The handle is a stabler grouping key than the printed name."""
+    def test_counterparty_ref_uses_the_canonical_merchant(self, sample_rows):
+        """A resolved merchant is the better grouping key: it has already
+        collapsed every spelling variant, and one merchant can pay through
+        several handles. Grouping those by handle would split a single
+        subscription into separate series and hide it from the recurring
+        detector."""
         out = add_features(sample_rows)
         swiggy = out[out["narration"].str.contains("SWIGGY")].iloc[0]
-        assert swiggy["counterparty_ref"] == "swiggy.food@ybl"
+        assert swiggy["counterparty_ref"] == "SWIGGY"
+
+    def test_several_handles_for_one_merchant_group_together(self):
+        """The same shop paid through two handles must group as one."""
+        import pandas as pd
+
+        df = pd.DataFrame(
+            {
+                "narration": [
+                    "UPI-NOBROKER-nobroker.pay@ybl-412345",
+                    "UPI-NOBROKER-nobrokerindia@icici-998877",
+                ]
+            }
+        )
+        out = add_features(df)
+        assert out["counterparty_ref"].nunique() == 1
+
+    def test_counterparty_ref_falls_back_to_the_handle(self):
+        """For a merchant the dictionary does not know, the handle is stabler
+        than whatever name the bank printed."""
+        import pandas as pd
+
+        out = add_features(
+            pd.DataFrame({"narration": ["UPI/412345/SHREE GANESH PROVISION/stores@ybl/Pay"]})
+        )
+        assert out["counterparty_ref"].iloc[0] == "stores@ybl"
 
     def test_counterparty_ref_falls_back_to_the_merchant(self, sample_rows):
         out = add_features(sample_rows)

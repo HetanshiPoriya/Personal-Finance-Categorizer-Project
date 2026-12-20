@@ -137,6 +137,113 @@ def _calendar_monthly_score(dates: list[pd.Timestamp]) -> tuple[bool, int | None
     return False, None
 
 
+def _amount_clusters(
+    amounts: list[float],
+    *,
+    ratio_gap: float = 1.4,
+    min_size: int = 2,
+) -> list[list[int]]:
+    """Split a merchant's payments into groups of similar amount.
+
+    A merchant frequently carries both a subscription and ordinary purchases -
+    Amazon Prime beside Amazon shopping, a mobile plan beside an ad-hoc
+    recharge. Worse, the two can fall on the same day, and then any
+    date-based selection may pick the purchase and the series looks erratic.
+
+    Clustering on amount first separates them cleanly: payments are sorted and
+    split wherever consecutive amounts differ by more than ``ratio_gap``, which
+    is loose enough to keep a price rise (649 to 699) in one cluster and tight
+    enough to separate a subscription from a purchase several times its size.
+
+    Returns lists of positions into ``amounts``, largest cluster first.
+    """
+    if not amounts:
+        return []
+
+    order = sorted(range(len(amounts)), key=lambda i: amounts[i])
+    clusters: list[list[int]] = [[order[0]]]
+
+    for previous, current in zip(order, order[1:], strict=False):
+        low, high = amounts[previous], amounts[current]
+        if low > 0 and high / low > ratio_gap:
+            clusters.append([current])
+        else:
+            clusters[-1].append(current)
+
+    return sorted(
+        (sorted(cluster) for cluster in clusters if len(cluster) >= min_size),
+        key=len,
+        reverse=True,
+    )
+
+
+def _monthly_subsequences(
+    dates: list[pd.Timestamp],
+    *,
+    day_tolerance: int = 3,
+    min_length: int = 3,
+) -> list[list[int]]:
+    """Find runs of payments that land on the same day in consecutive months.
+
+    A merchant often has both a subscription and one-off purchases - Amazon
+    Prime alongside Amazon shopping, or a mobile bill alongside an ad-hoc
+    recharge. Requiring the whole group to be regular finds nothing in that
+    case, so the regular *subsequence* is extracted instead.
+
+    Returns lists of positions into ``dates``, longest first. A payment due late
+    in the month is handled by treating days 28-31 as equivalent, since a debit
+    set for the 31st lands on the 28th in February.
+    """
+    if len(dates) < min_length:
+        return []
+
+    # One candidate run per target day of the month.
+    runs: list[list[int]] = []
+
+    for target_day in range(1, 32):
+        # Pick, for each month, the payment closest to the target day.
+        by_month: dict[int, tuple[int, int]] = {}
+        for position, date in enumerate(dates):
+            day = date.day
+            if target_day >= 28:
+                # A month-end payment can land anywhere from the 28th on.
+                within = day >= min(28, date.days_in_month - 3)
+                distance = abs(day - min(target_day, date.days_in_month))
+            else:
+                distance = abs(day - target_day)
+                within = distance <= day_tolerance
+            if not within:
+                continue
+            month = _month_index(date)
+            best = by_month.get(month)
+            if best is None or distance < best[1]:
+                by_month[month] = (position, distance)
+
+        if len(by_month) < min_length:
+            continue
+
+        # Keep the longest run of consecutive months.
+        months = sorted(by_month)
+        current: list[int] = [by_month[months[0]][0]]
+        best_run: list[int] = list(current)
+        for previous, month in zip(months, months[1:], strict=False):
+            if month - previous == 1:
+                current.append(by_month[month][0])
+            else:
+                current = [by_month[month][0]]
+            if len(current) > len(best_run):
+                best_run = list(current)
+
+        if len(best_run) >= min_length:
+            runs.append(best_run)
+
+    # Deduplicate: several target days produce the same run.
+    unique: dict[tuple[int, ...], list[int]] = {}
+    for run in runs:
+        unique[tuple(sorted(run))] = run
+    return sorted(unique.values(), key=len, reverse=True)
+
+
 def _match_period(mean_gap: float, allowed: list[int], tolerance: int) -> int | None:
     """Snap a measured mean gap to the nearest allowed nominal period."""
     best: int | None = None
@@ -210,9 +317,53 @@ def detect_recurring(
         if not counterparty or len(group) < min_occurrences:
             continue
 
-        group = group.sort_values("date")
+        group = group.sort_values("date").reset_index(drop=True)
+        all_dates = [pd.Timestamp(d) for d in group["date"]]
+        all_amounts = [float(a) for a in group["amount"]]
+
+        # Look for a regular monthly subsequence first. A merchant with both a
+        # subscription and ad-hoc purchases only reveals the subscription this
+        # way; requiring the whole group to be regular finds nothing.
+        # Amount clusters first, then a monthly run inside each one. Looking for
+        # a run across all amounts lets an unrelated purchase on the same day
+        # displace the subscription, and one contaminated point is enough to
+        # make the series look erratic.
+        #
+        # Every candidate is scored rather than taking the first that passes:
+        # the longest run is not always the right one.
+        selected: list[int] | None = None
+        best_score: tuple[int, float] | None = None
+
+        candidate_pools: list[list[int]] = _amount_clusters(
+            all_amounts, min_size=min_occurrences
+        )
+        # The ungrouped series is also tried, so a genuinely variable bill is
+        # not lost to clustering.
+        candidate_pools.append(list(range(len(all_amounts))))
+
+        for pool in candidate_pools:
+            pool_dates = [all_dates[i] for i in pool]
+            for run in _monthly_subsequences(pool_dates, min_length=min_occurrences):
+                positions = [pool[i] for i in run]
+                run_amounts = [all_amounts[i] for i in positions]
+                cv = _coefficient_of_variation(run_amounts)
+                recent_cv = _coefficient_of_variation(run_amounts[-min_occurrences:])
+                # The category is not resolved yet, so the looser limit applies
+                # here; the right one is enforced below.
+                effective_cv = min(cv, recent_cv)
+                if effective_cv > cv_max_variable:
+                    continue
+                score = (len(positions), -effective_cv)
+                if best_score is None or score > best_score:
+                    best_score, selected = score, positions
+
+        if selected is not None:
+            group = group.iloc[selected].reset_index(drop=True)
+
         dates = [pd.Timestamp(d) for d in group["date"]]
         amounts = [float(a) for a in group["amount"]]
+        if len(dates) < min_occurrences:
+            continue
 
         category = (
             str(group["category"].mode().iloc[0])
@@ -233,9 +384,18 @@ def detect_recurring(
         # recent half, so a subscription that went up is still recurring.
         recent = amounts[-min_occurrences:]
         recent_variation = _coefficient_of_variation(recent)
-        amount_changed = variation > limit and recent_variation <= limit
         if min(variation, recent_variation) > limit:
             continue
+
+        # Report a price change by comparing the current amount with what came
+        # before it, rather than by the spread of the whole series: a rise from
+        # 649 to 699 barely moves the variation but is exactly what the user
+        # wants told.
+        earlier = amounts[:-1] or amounts
+        baseline = float(statistics.median(earlier))
+        amount_changed = (
+            baseline > 0 and abs(amounts[-1] - baseline) / baseline > 0.05
+        )
 
         # --- is the timing regular? ---------------------------------------
         gaps = [(b - a).days for a, b in zip(dates, dates[1:], strict=False)]
@@ -282,7 +442,9 @@ def detect_recurring(
                 category=category,
                 period_days=period,
                 frequency=frequency,
-                typical_amount=round(float(statistics.median(amounts)), 2),
+                # The median of the earlier payments, so "was Rs X" in the UI
+                # means the previous price rather than a blend of both.
+                typical_amount=round(baseline, 2),
                 latest_amount=round(amounts[-1], 2),
                 occurrences=len(dates),
                 first_seen=dates[0],

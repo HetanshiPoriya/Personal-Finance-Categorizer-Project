@@ -321,10 +321,21 @@ def add_features(df: pd.DataFrame, *, narration_column: str = "narration") -> pd
     out["merchant_raw"] = [f.merchant_raw for f in features]
     out["upi_handle"] = [f.upi_handle for f in features]
     out["is_person"] = [f.is_person for f in features]
-    # What to group a counterparty by: the handle is stabler than the name when
-    # present, because the same shop can print its name several ways.
+    # What to group a counterparty by.
+    #
+    # A merchant that resolved to a canonical dictionary name is the better key:
+    # it has already collapsed every spelling variant onto one name, and a
+    # merchant can pay through several handles. Grouping those by handle splits
+    # one subscription into separate series and the recurring detector then sees
+    # two payments where there were six, finding nothing.
+    #
+    # For an unresolved merchant the handle is the stabler of the two, since the
+    # printed name is whatever the bank chose to put in the narration.
     out["counterparty_ref"] = [
-        f.upi_handle or f.merchant for f in features
+        f.merchant
+        if (f.merchant_category and f.merchant not in {"PERSON", ""})
+        else (f.upi_handle or f.merchant)
+        for f in features
     ]
     out["merchant_category"] = [f.merchant_category for f in features]
     out["merchant_match"] = [f.match_how for f in features]
