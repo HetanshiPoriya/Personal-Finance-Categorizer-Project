@@ -1,0 +1,76 @@
+# ---- Financial data: NEVER commit ----
+data/raw/
+data/labeled/
+*.pdf
+!tests/fixtures/**/*.pdf
+!sample_data/**/*.pdf
+*.ofx
+*.qif
+
+# Databases
+*.db
+*.sqlite
+*.sqlite3
+*.duckdb
+
+# Models / artifacts
+models/
+*.joblib
+*.pkl
+*.pt
+*.safetensors
+outputs/
+mlruns/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual envs
+.venv/
+venv/
+env/
+ENV/
+
+# Testing / tooling
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Notebooks
+.ipynb_checkpoints/
+
+# Streamlit
+.streamlit/secrets.toml
+
+# Editors / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Local env
+.env
+.env.*
+!.env.example

@@ -1,0 +1,115 @@
+# Category taxonomy. Edit here, not in code.
+# `kind` drives analytics: EXPENSE rows feed budgets/forecasts, INCOME does not,
+# TRANSFER is excluded from "spending" totals so money moved between own accounts
+# or sent to friends is not double counted as consumption.
+
+version: 1
+
+categories:
+  - name: Food & dining
+    slug: food_dining
+    kind: EXPENSE
+    icon: "🍽️"
+    description: Food delivery, restaurants, cafes, canteens
+
+  - name: Groceries
+    slug: groceries
+    kind: EXPENSE
+    icon: "🛒"
+    description: Supermarkets, quick commerce, kirana stores, milk and vegetables
+
+  - name: Transport
+    slug: transport
+    kind: EXPENSE
+    icon: "🚕"
+    description: Cabs, autos, metro, bus, fuel, parking, tolls
+
+  - name: Travel
+    slug: travel
+    kind: EXPENSE
+    icon: "✈️"
+    description: Trains, flights, hotels, holiday bookings
+
+  - name: Shopping
+    slug: shopping
+    kind: EXPENSE
+    icon: "🛍️"
+    description: E-commerce, clothing, electronics, home goods
+
+  - name: Bills & utilities
+    slug: bills_utilities
+    kind: EXPENSE
+    icon: "💡"
+    description: Electricity, water, gas, broadband, mobile recharge, DTH
+
+  - name: Rent & housing
+    slug: rent_housing
+    kind: EXPENSE
+    icon: "🏠"
+    description: Rent, society maintenance, repairs, domestic help
+
+  - name: Subscriptions & entertainment
+    slug: subscriptions_entertainment
+    kind: EXPENSE
+    icon: "🎬"
+    description: OTT, music, cloud storage, gaming, cinema, events
+
+  - name: Health
+    slug: health
+    kind: EXPENSE
+    icon: "🏥"
+    description: Pharmacy, doctors, hospitals, diagnostics, gym, insurance premiums
+
+  - name: Education
+    slug: education
+    kind: EXPENSE
+    icon: "📚"
+    description: Tuition, college fees, online courses, books, exam fees
+
+  - name: EMI & loans
+    slug: emi_loans
+    kind: EXPENSE
+    icon: "🏦"
+    description: Loan auto-debits, credit card bill payments, BNPL
+
+  - name: Investments
+    slug: investments
+    kind: TRANSFER
+    icon: "📈"
+    description: SIPs, stocks, mutual funds, PPF, gold, recurring deposits
+
+  - name: Transfers (people)
+    slug: transfers_people
+    kind: TRANSFER
+    icon: "👥"
+    description: UPI/NEFT/IMPS to individuals, splitting bills, family support
+
+  - name: Cash
+    slug: cash
+    kind: EXPENSE
+    icon: "💵"
+    description: ATM withdrawals and cash deposits
+
+  - name: Income
+    slug: income
+    kind: INCOME
+    icon: "💰"
+    description: Salary, freelance payments, refunds, interest, cashback, dividends
+
+  - name: Other
+    slug: other
+    kind: EXPENSE
+    icon: "❓"
+    description: Uncertain or unmatched transactions
+
+# Category assigned when nothing matches and the model is not confident.
+fallback: Other
+
+# Categories that are, by their nature, usually recurring. Used only as a prior
+# by the recurring detector; it still needs the date/amount evidence.
+likely_recurring:
+  - Rent & housing
+  - Subscriptions & entertainment
+  - EMI & loans
+  - Investments
+  - Bills & utilities

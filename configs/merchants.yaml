@@ -1,0 +1,496 @@
+# Merchant dictionary: canonical name -> aliases + default category.
+# This is Layer 2 of the categorizer and also the weak labeller for training data.
+# `aliases` are matched case-insensitively after narration cleaning; fuzzy matching
+# (rapidfuzz) catches typos such as SWIGY -> SWIGGY.
+
+version: 1
+
+merchants:
+
+  # ---------------- Food & dining ----------------
+  SWIGGY:
+    category: Food & dining
+    aliases: [SWIGGY, SWIGY, BUNDL TECHNOLOGIES, SWIGGY LIMITED, SWIGGYUPI]
+  ZOMATO:
+    category: Food & dining
+    aliases: [ZOMATO, ZOMATO LTD, ZOMATO MEDIA, ZOMATOLIMITED, ETERNAL LIMITED]
+  DOMINOS:
+    category: Food & dining
+    aliases: [DOMINOS, DOMINOS PIZZA, JUBILANT FOODWORKS]
+  MCDONALDS:
+    category: Food & dining
+    aliases: [MCDONALDS, MC DONALDS, WESTLIFE FOODWORLD, HARDCASTLE]
+  STARBUCKS:
+    category: Food & dining
+    aliases: [STARBUCKS, TATA STARBUCKS]
+  CAFE COFFEE DAY:
+    category: Food & dining
+    aliases: [CAFE COFFEE DAY, CCD, COFFEE DAY]
+  KFC:
+    category: Food & dining
+    aliases: [KFC, KENTUCKY FRIED CHICKEN, DEVYANI INTERNATIONAL]
+  BURGER KING:
+    category: Food & dining
+    aliases: [BURGER KING, BURGERKING, RESTAURANT BRANDS ASIA]
+  THIRD WAVE COFFEE:
+    category: Food & dining
+    aliases: [THIRD WAVE, THIRD WAVE COFFEE]
+  EATCLUB:
+    category: Food & dining
+    aliases: [EATCLUB, BOX8, EAT CLUB]
+  FAASOS:
+    category: Food & dining
+    aliases: [FAASOS, REBEL FOODS, OVENSTORY, BEHROUZ]
+  BARBEQUE NATION:
+    category: Food & dining
+    aliases: [BARBEQUE NATION, BBQ NATION]
+  HALDIRAM:
+    category: Food & dining
+    aliases: [HALDIRAM, HALDIRAMS]
+
+  # ---------------- Groceries ----------------
+  BIGBASKET:
+    category: Groceries
+    aliases: [BIGBASKET, BIG BASKET, SUPERMARKET GROCERY SUPPLIES, INNOVATIVE RETAIL]
+  BLINKIT:
+    category: Groceries
+    aliases: [BLINKIT, GROFERS, BLINK COMMERCE, HANDS ON TRADES]
+  ZEPTO:
+    category: Groceries
+    aliases: [ZEPTO, KIRANAKART, KIRANAKART TECHNOLOGIES]
+  DMART:
+    category: Groceries
+    aliases: [DMART, D MART, AVENUE SUPERMARTS, AVENUE SUPERMARKETS]
+  RELIANCE FRESH:
+    category: Groceries
+    aliases: [RELIANCE FRESH, RELIANCE SMART, RELIANCE RETAIL, SMART BAZAAR]
+  MORE RETAIL:
+    category: Groceries
+    aliases: [MORE RETAIL, MORE SUPERMARKET, MORE MEGASTORE]
+  SPENCERS:
+    category: Groceries
+    aliases: [SPENCERS, SPENCERS RETAIL]
+  JIOMART:
+    category: Groceries
+    aliases: [JIOMART, JIO MART]
+  LICIOUS:
+    category: Groceries
+    aliases: [LICIOUS, DELIGHTFUL GOURMET]
+  COUNTRY DELIGHT:
+    category: Groceries
+    aliases: [COUNTRY DELIGHT, NEW DELIGHT]
+  AMUL:
+    category: Groceries
+    aliases: [AMUL, GCMMF, AMUL PARLOUR]
+  NATURES BASKET:
+    category: Groceries
+    aliases: [NATURES BASKET, NATURE BASKET]
+
+  # ---------------- Transport ----------------
+  UBER:
+    category: Transport
+    aliases: [UBER, UBER INDIA, UBER RIDES, UBERINDIA, UBER INDIA SYSTEMS]
+  OLA:
+    category: Transport
+    aliases: [OLA, OLA CABS, ANI TECHNOLOGIES, OLACABS]
+  RAPIDO:
+    category: Transport
+    aliases: [RAPIDO, ROPPEN TRANSPORTATION]
+  NAMMA YATRI:
+    category: Transport
+    aliases: [NAMMA YATRI, NAMMAYATRI, JUSPAY]
+  INDIAN OIL:
+    category: Transport
+    aliases: [INDIAN OIL, INDIANOIL, IOCL, IOC PETROL]
+  BHARAT PETROLEUM:
+    category: Transport
+    aliases: [BHARAT PETROLEUM, BPCL, BHARATPETROLEUM]
+  HINDUSTAN PETROLEUM:
+    category: Transport
+    aliases: [HINDUSTAN PETROLEUM, HPCL, HP PETROL PUMP]
+  SHELL:
+    category: Transport
+    aliases: [SHELL, SHELL INDIA, SHELL PETROL]
+  FASTAG:
+    category: Transport
+    aliases: [FASTAG, NETC, NHAI FASTAG, PAYTM FASTAG, NETC FASTAG]
+  METRO RAIL:
+    category: Transport
+    aliases: [DMRC, METRO RAIL, BMRCL, MMRDA METRO, CHENNAI METRO, NAMMA METRO]
+  REDBUS:
+    category: Transport
+    aliases: [REDBUS, RED BUS, PILANI SOFT LABS]
+  BOUNCE:
+    category: Transport
+    aliases: [BOUNCE, WICKEDRIDE, YULU]
+
+  # ---------------- Travel ----------------
+  IRCTC:
+    category: Travel
+    aliases: [IRCTC, IRCTC WEB, INDIAN RAILWAY, IRCTC UTS]
+  MAKEMYTRIP:
+    category: Travel
+    aliases: [MAKEMYTRIP, MAKE MY TRIP, MMT, MMYT]
+  GOIBIBO:
+    category: Travel
+    aliases: [GOIBIBO, GO IBIBO, IBIBO GROUP]
+  INDIGO:
+    category: Travel
+    aliases: [INDIGO, INTERGLOBE AVIATION, GOINDIGO, 6E]
+  AIR INDIA:
+    category: Travel
+    aliases: [AIR INDIA, AIRINDIA, AI EXPRESS]
+  OYO:
+    category: Travel
+    aliases: [OYO, OYO ROOMS, ORAVEL STAYS]
+  AIRBNB:
+    category: Travel
+    aliases: [AIRBNB, AIR BNB]
+  BOOKING COM:
+    category: Travel
+    aliases: [BOOKING COM, BOOKINGCOM, BOOKING NETHERLANDS]
+  CLEARTRIP:
+    category: Travel
+    aliases: [CLEARTRIP, CLEAR TRIP]
+  EASEMYTRIP:
+    category: Travel
+    aliases: [EASEMYTRIP, EASE MY TRIP, EASYTRIP]
+
+  # ---------------- Shopping ----------------
+  AMAZON:
+    category: Shopping
+    aliases: [AMAZON, AMZN, AMAZON PAY, AMAZONPAY, AMAZON SELLER, AMAZON RETAIL, AMAZON IN]
+  FLIPKART:
+    category: Shopping
+    aliases: [FLIPKART, FKRT, FLIPKART INTERNET, FLIPKART PAYMENTS]
+  MYNTRA:
+    category: Shopping
+    aliases: [MYNTRA, MYNTRA DESIGNS, MYNTRA JABONG]
+  AJIO:
+    category: Shopping
+    aliases: [AJIO, AJIO RELIANCE, RELIANCE AJIO]
+  MEESHO:
+    category: Shopping
+    aliases: [MEESHO, FASHNEAR TECHNOLOGIES]
+  NYKAA:
+    category: Shopping
+    aliases: [NYKAA, FSN ECOMMERCE, NYKAA FASHION]
+  CROMA:
+    category: Shopping
+    aliases: [CROMA, INFINITI RETAIL, CROMA RETAIL]
+  RELIANCE DIGITAL:
+    category: Shopping
+    aliases: [RELIANCE DIGITAL, RELIANCEDIGITAL]
+  DECATHLON:
+    category: Shopping
+    aliases: [DECATHLON, DECATHLON SPORTS]
+  IKEA:
+    category: Shopping
+    aliases: [IKEA, IKEA INDIA]
+  LENSKART:
+    category: Shopping
+    aliases: [LENSKART, LENSKART SOLUTIONS]
+  TATA CLIQ:
+    category: Shopping
+    aliases: [TATA CLIQ, TATACLIQ, TATA UNISTORE]
+  PHARMEASY SHOP:
+    category: Shopping
+    aliases: [PHARMEASY RETAIL]
+  WESTSIDE:
+    category: Shopping
+    aliases: [WESTSIDE, TRENT LIMITED]
+  ZUDIO:
+    category: Shopping
+    aliases: [ZUDIO, ZUDIO TRENT]
+
+  # ---------------- Bills & utilities ----------------
+  JIO:
+    category: Bills & utilities
+    aliases: [JIO, RELIANCE JIO, JIO RECHARGE, JIO PREPAID, JIO FIBER, JIOFIBER]
+  AIRTEL:
+    category: Bills & utilities
+    aliases: [AIRTEL, BHARTI AIRTEL, AIRTEL PAYMENTS, AIRTEL BROADBAND, AIRTEL XSTREAM]
+  VODAFONE IDEA:
+    category: Bills & utilities
+    aliases: [VODAFONE, VI, VODAFONE IDEA, IDEA CELLULAR, VI RECHARGE]
+  BSNL:
+    category: Bills & utilities
+    aliases: [BSNL, BHARAT SANCHAR]
+  ACT FIBERNET:
+    category: Bills & utilities
+    aliases: [ACT FIBERNET, ATRIA CONVERGENCE, ACT BROADBAND]
+  TATA POWER:
+    category: Bills & utilities
+    aliases: [TATA POWER, TATAPOWER, TATA POWER DDL]
+  ADANI ELECTRICITY:
+    category: Bills & utilities
+    aliases: [ADANI ELECTRICITY, ADANI POWER, AEML]
+  MSEB:
+    category: Bills & utilities
+    aliases: [MSEB, MAHADISCOM, MAHAVITARAN]
+  BESCOM:
+    category: Bills & utilities
+    aliases: [BESCOM, BANGALORE ELECTRICITY]
+  TORRENT POWER:
+    category: Bills & utilities
+    aliases: [TORRENT POWER, TORRENTPOWER]
+  INDRAPRASTHA GAS:
+    category: Bills & utilities
+    aliases: [INDRAPRASTHA GAS, IGL, IGL GAS]
+  MAHANAGAR GAS:
+    category: Bills & utilities
+    aliases: [MAHANAGAR GAS, MGL]
+  INDANE:
+    category: Bills & utilities
+    aliases: [INDANE, INDANE GAS, HP GAS, BHARATGAS, BHARAT GAS]
+  TATA SKY:
+    category: Bills & utilities
+    aliases: [TATA SKY, TATAPLAY, TATA PLAY]
+
+  # ---------------- Rent & housing ----------------
+  NOBROKER:
+    category: Rent & housing
+    aliases: [NOBROKER, NO BROKER, NOBROKER HOOD]
+  MYGATE:
+    category: Rent & housing
+    aliases: [MYGATE, MY GATE, VIVEKA INFOCOM]
+  URBAN COMPANY:
+    category: Rent & housing
+    aliases: [URBAN COMPANY, URBANCLAP, URBAN CLAP]
+  NESTAWAY:
+    category: Rent & housing
+    aliases: [NESTAWAY, NESTAWAY TECHNOLOGIES]
+
+  # ---------------- Subscriptions & entertainment ----------------
+  NETFLIX:
+    category: Subscriptions & entertainment
+    aliases: [NETFLIX, NETFLIX COM, NETFLIX ENTERTAINMENT]
+  SPOTIFY:
+    category: Subscriptions & entertainment
+    aliases: [SPOTIFY, SPOTIFY AB, SPOTIFY INDIA]
+  HOTSTAR:
+    category: Subscriptions & entertainment
+    aliases: [HOTSTAR, DISNEY HOTSTAR, JIOHOTSTAR, JIO HOTSTAR, NOVI DIGITAL]
+  PRIME VIDEO:
+    category: Subscriptions & entertainment
+    aliases: [PRIME VIDEO, AMAZON PRIME, PRIMEVIDEO]
+  YOUTUBE PREMIUM:
+    category: Subscriptions & entertainment
+    aliases: [YOUTUBE, YOUTUBE PREMIUM, GOOGLE YOUTUBE]
+  BOOKMYSHOW:
+    category: Subscriptions & entertainment
+    aliases: [BOOKMYSHOW, BOOK MY SHOW, BIGTREE ENTERTAINMENT, BMS]
+  PVR INOX:
+    category: Subscriptions & entertainment
+    aliases: [PVR, INOX, PVR INOX, PVR CINEMAS]
+  SONYLIV:
+    category: Subscriptions & entertainment
+    aliases: [SONYLIV, SONY LIV, CULVER MAX]
+  ZEE5:
+    category: Subscriptions & entertainment
+    aliases: [ZEE5, ZEE 5, ZEE ENTERTAINMENT]
+  GOOGLE ONE:
+    category: Subscriptions & entertainment
+    aliases: [GOOGLE ONE, GOOGLE STORAGE, GOOGLE GSUITE, GOOGLE CLOUD]
+  APPLE:
+    category: Subscriptions & entertainment
+    aliases: [APPLE, APPLE SERVICES, ITUNES, APPLE COM BILL, ICLOUD]
+  JIOSAAVN:
+    category: Subscriptions & entertainment
+    aliases: [JIOSAAVN, SAAVN, GAANA, WYNK]
+  AUDIBLE:
+    category: Subscriptions & entertainment
+    aliases: [AUDIBLE, AUDIBLE IN]
+  STEAM:
+    category: Subscriptions & entertainment
+    aliases: [STEAM, VALVE, STEAMGAMES]
+
+  # ---------------- Health ----------------
+  APOLLO PHARMACY:
+    category: Health
+    aliases: [APOLLO PHARMACY, APOLLO HOSPITALS, APOLLO 247, APOLLOPHARMACY]
+  PHARMEASY:
+    category: Health
+    aliases: [PHARMEASY, PHARM EASY, API HOLDINGS, DOCON]
+  TATA 1MG:
+    category: Health
+    aliases: [1MG, TATA 1MG, ONEMG, 1MG TECHNOLOGIES]
+  NETMEDS:
+    category: Health
+    aliases: [NETMEDS, NETMEDS MARKETPLACE, DADHA PHARMA]
+  PRACTO:
+    category: Health
+    aliases: [PRACTO, PRACTO TECHNOLOGIES]
+  DR LAL PATHLABS:
+    category: Health
+    aliases: [DR LAL PATHLABS, LAL PATHLABS, LALPATH]
+  THYROCARE:
+    category: Health
+    aliases: [THYROCARE, THYROCARE TECHNOLOGIES]
+  CULT FIT:
+    category: Health
+    aliases: [CULT FIT, CULTFIT, CUREFIT, CULT GYM]
+  MAX HOSPITAL:
+    category: Health
+    aliases: [MAX HOSPITAL, MAX HEALTHCARE]
+  FORTIS:
+    category: Health
+    aliases: [FORTIS, FORTIS HEALTHCARE]
+  LIC:
+    category: Health
+    aliases: [LIC, LIC OF INDIA, LIC PREMIUM, LICI]
+  STAR HEALTH:
+    category: Health
+    aliases: [STAR HEALTH, STARHEALTH]
+  HDFC ERGO:
+    category: Health
+    aliases: [HDFC ERGO, HDFCERGO]
+
+  # ---------------- Education ----------------
+  UDEMY:
+    category: Education
+    aliases: [UDEMY, UDEMY INC]
+  COURSERA:
+    category: Education
+    aliases: [COURSERA, COURSERA INC]
+  BYJUS:
+    category: Education
+    aliases: [BYJUS, THINK AND LEARN, BYJU]
+  UNACADEMY:
+    category: Education
+    aliases: [UNACADEMY, SORTING HAT TECHNOLOGIES]
+  PHYSICS WALLAH:
+    category: Education
+    aliases: [PHYSICS WALLAH, PW, PHYSICSWALLAH]
+  VEDANTU:
+    category: Education
+    aliases: [VEDANTU, VEDANTU INNOVATIONS]
+  CROSSWORD:
+    category: Education
+    aliases: [CROSSWORD, CROSSWORD BOOKSTORES]
+  LEETCODE:
+    category: Education
+    aliases: [LEETCODE, LEET CODE]
+
+  # ---------------- EMI & loans ----------------
+  BAJAJ FINANCE:
+    category: EMI & loans
+    aliases: [BAJAJ FINANCE, BAJAJ FINSERV, BAJAJFINANCE, BFL]
+  HDFC LOAN:
+    category: EMI & loans
+    aliases: [HDFC LOAN, HDFC BANK LOAN, HDFCL]
+  SBI CARD:
+    category: EMI & loans
+    aliases: [SBI CARD, SBICARD, SBI CREDIT CARD]
+  ICICI LOAN:
+    category: EMI & loans
+    aliases: [ICICI LOAN, ICICIBANK LOAN, ICICI HFC]
+  TATA CAPITAL:
+    category: EMI & loans
+    aliases: [TATA CAPITAL, TATACAPITAL]
+  SIMPL:
+    category: EMI & loans
+    aliases: [SIMPL, GETSIMPL, GET SIMPL]
+  LAZYPAY:
+    category: EMI & loans
+    aliases: [LAZYPAY, LAZY PAY, PAYU FINANCE]
+  CRED:
+    category: EMI & loans
+    aliases: [CRED, CRED CLUB, DREAMPLUG]
+
+  # ---------------- Investments ----------------
+  ZERODHA:
+    category: Investments
+    aliases: [ZERODHA, ZERODHA BROKING, KITE ZERODHA]
+  GROWW:
+    category: Investments
+    aliases: [GROWW, NEXTBILLION TECHNOLOGY, GROWWPAY]
+  UPSTOX:
+    category: Investments
+    aliases: [UPSTOX, RKSV SECURITIES]
+  ANGEL ONE:
+    category: Investments
+    aliases: [ANGEL ONE, ANGELONE, ANGEL BROKING]
+  COIN DCX:
+    category: Investments
+    aliases: [COINDCX, COIN DCX, NEBLIO TECHNOLOGIES]
+  INDMONEY:
+    category: Investments
+    aliases: [INDMONEY, IND MONEY, FINZOOM]
+  NIPPON MF:
+    category: Investments
+    aliases: [NIPPON INDIA MUTUAL, NIPPON MF, RELIANCE MUTUAL]
+  SBI MUTUAL FUND:
+    category: Investments
+    aliases: [SBI MUTUAL FUND, SBIMF, SBI FUNDS]
+  HDFC MUTUAL FUND:
+    category: Investments
+    aliases: [HDFC MUTUAL FUND, HDFC AMC, HDFCMF]
+  AXIS MUTUAL FUND:
+    category: Investments
+    aliases: [AXIS MUTUAL FUND, AXIS AMC, AXISMF]
+  BSE STAR MF:
+    category: Investments
+    aliases: [BSE STAR MF, BSESTARMF, INDIAN CLEARING]
+  NPS:
+    category: Investments
+    aliases: [NPS, NATIONAL PENSION, NSDL NPS, PROTEAN NPS]
+
+  # ---------------- Income ----------------
+  SALARY:
+    category: Income
+    aliases: [SALARY, SAL CREDIT, MONTHLY SALARY, SALARY CREDIT, PAYROLL]
+  INTEREST CREDIT:
+    category: Income
+    aliases: [INT CREDIT, INTEREST CREDIT, SAVINGS INTEREST, QTLY INT, CREDIT INTEREST]
+  REFUND:
+    category: Income
+    aliases: [REFUND, REVERSAL, RETURN CREDIT, IMPS RETURN, FAILED TXN REVERSAL]
+  CASHBACK:
+    category: Income
+    aliases: [CASHBACK, CASH BACK, REWARD CREDIT]
+  DIVIDEND:
+    category: Income
+    aliases: [DIVIDEND, DIV CREDIT, DIVIDEND PAYOUT]
+
+# UPI handle suffixes that indicate a person rather than a business.
+# A handle that is a 10-digit phone number is treated as a person too.
+person_handle_hints:
+  - "@ybl"
+  - "@oksbi"
+  - "@okhdfcbank"
+  - "@okicici"
+  - "@okaxis"
+  - "@paytm"
+  - "@apl"
+  - "@ibl"
+  - "@axl"
+  - "@upi"
+
+# Narration keywords that map straight to a category regardless of merchant.
+# Checked before the merchant dictionary. Useful for bank-generated narrations.
+keyword_rules:
+  - pattern: "\\bATM\\b|\\bATW\\b|CASH WDL|CASH WITHDRAWAL|NWD-|CWDR"
+    category: Cash
+  - pattern: "SALARY|SAL CR|PAYROLL|STIPEND"
+    category: Income
+  - pattern: "\\bEMI\\b|LOAN REPAY|LOAN EMI|ACH D- *TP|ECS DR.*LOAN"
+    category: EMI & loans
+  - pattern: "CREDIT CARD PAYMENT|CC PAYMENT|CARD PAYMENT AUTOPAY|CRED CLUB"
+    category: EMI & loans
+  - pattern: "\\bSIP\\b|MUTUAL FUND|MF PURCHASE|BSE STAR|NSE CLEARING"
+    category: Investments
+  - pattern: "ELECTRICITY|BESCOM|MSEDCL|POWER BILL|DISCOM"
+    category: Bills & utilities
+  - pattern: "\\bRENT\\b|HOUSE RENT|MONTHLY RENT|RENT PAYMENT"
+    category: Rent & housing
+  - pattern: "INT\\.CR|INTEREST CREDITED|QTLY INTEREST|CREDIT INTEREST"
+    category: Income
+  - pattern: "FUEL|PETROL|DIESEL|PETROLEUM|FILLING STATION"
+    category: Transport
+  - pattern: "RECHARGE|PREPAID RECHARGE|MOBILE RECHARGE|DTH RECHARGE"
+    category: Bills & utilities
+  - pattern: "INSURANCE|PREMIUM PAYMENT|POLICY PREMIUM"
+    category: Health
+  - pattern: "COLLEGE FEE|TUITION FEE|SEMESTER FEE|EXAM FEE|ADMISSION FEE"
+    category: Education
