@@ -169,7 +169,10 @@ def build_synthetic_dataset(
     seed: int = 20261220,
     banks: tuple[str, ...] | None = None,
     include_people: int = 600,
-    include_unknown_merchants: int = 400,
+    # Unlisted merchants outnumber brands on purpose. Brand rows only teach
+    # memorisation, which the dictionary already does; these teach the
+    # vocabulary that decides an unseen shop's category.
+    include_unknown_merchants: int = 5000,
     include_atm: int = 300,
 ) -> LabeledDataset:
     """Generate labeled narrations covering the whole merchant dictionary.
@@ -266,8 +269,285 @@ def build_synthetic_dataset(
     )
 
 
-#: Unlisted shop names that a person would still categorise correctly from the
-#: words alone. These keep the model from simply memorising the dictionary.
+#: Word banks for composing unlisted merchant names.
+#:
+#: This is where the model's actual ability comes from. A brand name carries no
+#: generalisable signal - either SWIGGY is in the dictionary or it is not, and
+#: the rule layer answers that case instantly and correctly. What the model is
+#: for is the long tail of small Indian businesses, where the *words* say the
+#: category: a narration naming a MEDICAL STORE is Health whether or not that
+#: particular shop has ever been seen.
+#:
+#: Composing names from these banks produces thousands of distinct shop names
+#: built from a shared vocabulary, so the model must learn the vocabulary rather
+#: than memorise the names. Training only on brands produces a model that scores
+#: near-perfectly on merchants it has seen and barely better than chance on the
+#: ones it has not - which is the case that matters.
+MERCHANT_PREFIXES: tuple[str, ...] = (
+    "SHREE",
+    "SHRI",
+    "NEW",
+    "CITY",
+    "SRI",
+    "JAI",
+    "ROYAL",
+    "SUPER",
+    "GRAND",
+    "NATIONAL",
+    "MODERN",
+    "STAR",
+    "GREEN",
+    "BALAJI",
+    "GANESH",
+    "KRISHNA",
+    "LAXMI",
+    "SAI",
+    "ANNAPURNA",
+    "GOKUL",
+    "MAHALAXMI",
+    "VENKATESHWARA",
+    "ARIHANT",
+    "VISHAL",
+    "",
+    "",
+)
+
+MERCHANT_SUFFIXES: tuple[str, ...] = (
+    "",
+    "",
+    "CENTRE",
+    "CENTER",
+    "POINT",
+    "HUB",
+    "PLAZA",
+    "GALLERY",
+    "CORNER",
+    "HOUSE",
+    "PALACE",
+    "WORLD",
+    "ZONE",
+    "MART",
+)
+
+#: Category -> the head nouns that actually decide the category.
+CATEGORY_KEYWORDS: dict[str, tuple[str, ...]] = {
+    "Food & dining": (
+        "RESTAURANT",
+        "HOTEL",
+        "DHABA",
+        "CAFE",
+        "MESS",
+        "TIFFIN",
+        "BAKERY",
+        "SWEETS",
+        "CHAI",
+        "TEA STALL",
+        "JUICE CENTRE",
+        "BIRYANI HOUSE",
+        "PIZZA",
+        "FAST FOOD",
+        "CANTEEN",
+        "FOOD COURT",
+        "ICE CREAM",
+        "CHINESE CORNER",
+        "SNACKS",
+        "BHOJANALAYA",
+        "FAMILY DINING",
+        "DOSA CAMP",
+        "PARATHA HOUSE",
+        "ROLLS",
+        "SHAWARMA",
+        "COFFEE HOUSE",
+    ),
+    "Groceries": (
+        "KIRANA",
+        "PROVISION STORE",
+        "GENERAL STORE",
+        "SUPERMARKET",
+        "SUPER MARKET",
+        "VEGETABLES",
+        "FRUIT CENTRE",
+        "DAIRY",
+        "MILK BOOTH",
+        "GROCERY",
+        "DEPARTMENTAL STORE",
+        "FRESH MART",
+        "ORGANIC STORE",
+        "DRY FRUITS",
+        "ATTA CHAKKI",
+        "MEAT SHOP",
+        "FISH MARKET",
+        "BAZAR",
+        "TRADERS",
+        "STORES",
+    ),
+    "Transport": (
+        "PETROL PUMP",
+        "FUEL STATION",
+        "FILLING STATION",
+        "AUTO SERVICE",
+        "TAXI SERVICE",
+        "CAB SERVICE",
+        "TRAVELS",
+        "TRANSPORT",
+        "PARKING",
+        "TOLL PLAZA",
+        "TYRE WORKS",
+        "GARAGE",
+        "MOTORS",
+        "SERVICE STATION",
+        "CAR WASH",
+        "RICKSHAW",
+        "BUS SERVICE",
+    ),
+    "Health": (
+        "MEDICAL STORE",
+        "MEDICALS",
+        "PHARMACY",
+        "CHEMIST",
+        "CLINIC",
+        "HOSPITAL",
+        "NURSING HOME",
+        "DIAGNOSTICS",
+        "PATHOLOGY LAB",
+        "DENTAL CARE",
+        "EYE CARE",
+        "PHYSIOTHERAPY",
+        "AYURVEDA",
+        "HOMEOPATHY",
+        "DRUG HOUSE",
+        "HEALTH CARE",
+        "FITNESS",
+        "GYM",
+        "WELLNESS",
+        "PATHLAB",
+    ),
+    "Shopping": (
+        "GARMENTS",
+        "FASHION",
+        "BOUTIQUE",
+        "TEXTILES",
+        "SAREES",
+        "FOOTWEAR",
+        "ELECTRONICS",
+        "MOBILE SHOP",
+        "MOBILES",
+        "COSMETICS",
+        "JEWELLERS",
+        "GIFT SHOP",
+        "FURNITURE",
+        "HARDWARE",
+        "TOYS",
+        "SPORTS",
+        "OPTICALS",
+        "WATCH COMPANY",
+        "BAGS",
+        "CROCKERY",
+    ),
+    "Education": (
+        "VIDYALAYA",
+        "VIDYA MANDIR",
+        "SCHOOL",
+        "COLLEGE",
+        "ACADEMY",
+        "COACHING CLASSES",
+        "TUTORIALS",
+        "INSTITUTE",
+        "COMPUTER CLASSES",
+        "STATIONERY",
+        "BOOK DEPOT",
+        "BOOK STORE",
+        "LIBRARY",
+        "EDUCATION TRUST",
+        "PUBLIC SCHOOL",
+        "TRAINING CENTRE",
+        "STUDY CIRCLE",
+    ),
+    "Bills & utilities": (
+        "ELECTRICITY BOARD",
+        "POWER SUPPLY",
+        "WATER WORKS",
+        "WATER TAX",
+        "MUNICIPAL CORPORATION",
+        "GAS AGENCY",
+        "GAS SERVICE",
+        "CABLE NETWORK",
+        "CABLE TV",
+        "BROADBAND",
+        "INTERNET SERVICES",
+        "TELECOM",
+        "RECHARGE SHOP",
+        "DISCOM",
+        "NAGAR NIGAM",
+    ),
+    "Rent & housing": (
+        "SOCIETY MAINTENANCE",
+        "APARTMENTS",
+        "RESIDENCY",
+        "HOUSING SOCIETY",
+        "CO OP SOCIETY",
+        "PROPERTIES",
+        "ESTATES",
+        "PG ACCOMMODATION",
+        "HOSTEL",
+        "BUILDERS",
+        "PLUMBING WORKS",
+        "ELECTRICAL WORKS",
+        "INTERIORS",
+        "PAINT WORKS",
+    ),
+    "Travel": (
+        "TOURS AND TRAVELS",
+        "TOUR OPERATORS",
+        "HOLIDAYS",
+        "TRAVEL AGENCY",
+        "RESORT",
+        "LODGE",
+        "GUEST HOUSE",
+        "HOTELS AND RESORTS",
+        "TRAVEL DESK",
+        "YATRA SERVICE",
+        "TOURISM",
+    ),
+    "Subscriptions & entertainment": (
+        "CINEMA",
+        "CINEPLEX",
+        "THEATRE",
+        "MULTIPLEX",
+        "GAMING ZONE",
+        "AMUSEMENT PARK",
+        "CLUB",
+        "RECREATION",
+        "ENTERTAINMENT",
+        "MEDIA SERVICES",
+        "DIGITAL SUBSCRIPTION",
+    ),
+    "Investments": (
+        "SECURITIES",
+        "BROKING",
+        "CAPITAL SERVICES",
+        "WEALTH ADVISORS",
+        "MUTUAL FUND",
+        "INVESTMENTS",
+        "FINANCIAL SERVICES",
+        "PORTFOLIO SERVICES",
+        "ASSET MANAGEMENT",
+    ),
+    "EMI & loans": (
+        "FINANCE",
+        "FINSERV",
+        "CREDIT SOCIETY",
+        "LOAN ACCOUNT",
+        "HOUSING FINANCE",
+        "MICRO FINANCE",
+        "LENDING",
+        "NBFC",
+        "CREDIT CARD PAYMENT",
+    ),
+}
+
+
+#: Hand-written unlisted names, kept alongside the composed ones for realism.
 UNKNOWN_MERCHANT_TEMPLATES: dict[str, tuple[str, ...]] = {
     "Food & dining": (
         "SHREE GANESH RESTAURANT",
@@ -358,19 +638,48 @@ def _atm_records(
     return records
 
 
+def compose_merchant_name(category: str, rng: random.Random) -> str:
+    """Invent a plausible small-business name for a category.
+
+    Combines a prefix, a category head noun and a suffix, so thousands of
+    distinct names are built from a shared vocabulary - SHREE GANESH MEDICAL
+    STORE, CITY PHARMACY CENTRE, NEW BALAJI CHEMIST. The head noun is what
+    decides the category, which is precisely what the model should learn.
+    """
+    keywords = CATEGORY_KEYWORDS.get(category)
+    if not keywords:
+        return category.upper()
+    parts = [rng.choice(MERCHANT_PREFIXES), rng.choice(keywords)]
+    if rng.random() < 0.3:
+        parts.append(rng.choice(MERCHANT_SUFFIXES))
+    return " ".join(p for p in parts if p).strip()
+
+
 def _unknown_merchant_records(
     count: int,
     banks: tuple[str, ...],
     rng: random.Random,
 ) -> list[dict[str, object]]:
-    pairs = [
+    """Unlisted merchants, which is what the model is actually for.
+
+    Two thirds are composed from the word banks and one third are the
+    hand-written names, so the vocabulary is learned without the text becoming
+    purely formulaic.
+    """
+    handwritten = [
         (category, name)
         for category, names in UNKNOWN_MERCHANT_TEMPLATES.items()
         for name in names
     ]
+    composable = sorted(CATEGORY_KEYWORDS)
+
     records: list[dict[str, object]] = []
     for _ in range(count):
-        category, name = rng.choice(pairs)
+        if rng.random() < 0.67:
+            category = rng.choice(composable)
+            name = compose_merchant_name(category, rng)
+        else:
+            category, name = rng.choice(handwritten)
         bank = rng.choice(banks)
         mode = rng.choice(CATEGORY_MODES.get(category, DEFAULT_MODES))
         parts = render_narration(name, bank=bank, mode=mode, rng=rng)
@@ -460,11 +769,15 @@ def split_by_merchant(
 
 __all__ = [
     "CATEGORY_AMOUNTS",
+    "CATEGORY_KEYWORDS",
     "CATEGORY_MODES",
+    "MERCHANT_PREFIXES",
+    "MERCHANT_SUFFIXES",
     "UNKNOWN_MERCHANT_TEMPLATES",
     "LabeledDataset",
     "build_synthetic_dataset",
     "build_text_feature",
+    "compose_merchant_name",
     "dataset_from_transactions",
     "split_by_merchant",
 ]

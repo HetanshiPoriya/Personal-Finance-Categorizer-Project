@@ -63,12 +63,61 @@ Built in phases; this table tracks what actually works.
 | Phase | Scope | Status |
 |---|---|---|
 | 0 | Project scaffolding, config system, unified schema | ✅ done |
-| 1 | Parsing: CSV + bank PDFs, normalization, balance check, dedupe | 🔜 |
-| 2 | Narration parsing, merchant normalization, training data | 🔜 |
-| 3 | Categorizer: rules + TF-IDF/LR + LightGBM, evaluation | 🔜 |
+| 1 | Parsing: CSV + 5 bank PDFs, normalization, balance check, dedupe | ✅ done |
+| 2 | Narration parsing, merchant normalization, training data | ✅ done |
+| 3 | Categorizer: rules + TF-IDF/LR, evaluation, feedback loop | ✅ done |
 | 4 | Analytics: recurring, anomalies, forecasting, budgets | 🔜 |
 | 5 | Streamlit dashboard | 🔜 |
 | 6 | Report export, end-to-end tests, demo deployment | 🔜 |
+
+---
+
+## Categorizer results
+
+Three layers, in order: **user rules → merchant dictionary → ML model**. Each
+layer exists because the one below it is the wrong tool for that case.
+
+Measured with `python scripts/train_categorizer.py`, holding out **whole
+merchants** so none of the test merchants appear in training:
+
+| Held-out set | Macro-F1 | What it measures |
+|---|---|---|
+| Unseen small businesses | **0.98** | The model's actual job |
+| Unseen brand names | 0.52 | Nothing the model can do — see below |
+| Training merchants | 1.00 | Memorisation check |
+| All held-out combined | 0.85 | The two above, mixed |
+
+**Why the two held-out sets are reported separately.** An unseen brand name
+(`ZEPTO`, `CROMA`) is arbitrary: there is no signal in the string to generalise
+from, so a low score is expected and is not a model defect — that case belongs
+to the merchant dictionary, which answers it exactly and instantly. An unseen
+small business (`SHREE GANESH MEDICAL STORE`) *does* carry signal, in the words.
+That is the case the model exists for, and the only one where its score reflects
+something the rule layers cannot already do. Averaging the two produces a number
+that means nothing.
+
+This distinction was not obvious up front. The first trained model scored **0.30**
+on held-out merchants, because the training set was dominated by brand names and
+the model had simply memorised them — exactly what the seen/unseen split is for.
+Rebuilding the training data around compositional small-business names (a
+vocabulary of category head nouns: `PHARMACY`, `KIRANA`, `PETROL PUMP`,
+`COACHING CLASSES`) took it to 0.98, with a generalisation gap of 0.02.
+
+**Other measurements**
+
+- On a full synthetic year, **>80% of transactions are settled by the rule
+  layers** and never reach the model, which is the intended division of labour.
+- **Review queue:** at a 0.70 confidence threshold it flags ~30% of rows and
+  catches ~96% of the errors. Error rate below the threshold is ~47% versus
+  ~1% above it, so the queue genuinely sorts.
+- **Calibration:** expected calibration error ~0.11, which is slightly worse
+  than the 0.10 target. The ranking is reliable enough for the review queue, but
+  the absolute confidences are a little overconfident and are worth revisiting.
+
+Why **macro-F1** and not accuracy: the class distribution is extremely skewed —
+food and transport dominate, while Education may be a handful of rows. Accuracy
+is maximised by ignoring the small categories, which is precisely the failure a
+budgeting app must not have.
 
 ---
 

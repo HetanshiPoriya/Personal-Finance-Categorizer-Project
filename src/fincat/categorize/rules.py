@@ -103,6 +103,22 @@ class RuleHit:
 NO_HIT = RuleHit(category="", source="", confidence=0.0, reason="")
 
 
+class _Unset:
+    """Sentinel distinguishing "not supplied" from a supplied ``None``.
+
+    Without it, passing ``merchant_category=None`` to say "this merchant is not
+    in the dictionary" is indistinguishable from omitting the argument, and the
+    field is silently re-derived from the narration - so the caller's explicit
+    statement is ignored.
+    """
+
+    def __repr__(self) -> str:  # pragma: no cover - debugging aid
+        return "UNSET"
+
+
+UNSET = _Unset()
+
+
 class RuleEngine:
     """Layers 1 and 2, in precedence order."""
 
@@ -157,26 +173,35 @@ class RuleEngine:
         self,
         narration: object,
         *,
-        merchant: str | None = None,
-        upi_handle: str | None = None,
+        merchant: str | _Unset | None = UNSET,
+        upi_handle: str | _Unset | None = UNSET,
         direction: str | None = None,
-        merchant_category: str | None = None,
+        merchant_category: str | _Unset | None = UNSET,
     ) -> RuleHit:
         """Apply the rule layers to one transaction.
+
+        Fields left as :data:`UNSET` are derived from the narration. Passing
+        ``None`` explicitly means "this field has no value", which for
+        ``merchant_category`` is how a caller says the merchant is not in the
+        dictionary.
 
         Returns :data:`NO_HIT` when the transaction needs the model.
         """
         text = str(narration or "")
 
-        if merchant is None or upi_handle is None or merchant_category is None:
+        if isinstance(merchant, _Unset) or isinstance(upi_handle, _Unset) or isinstance(
+            merchant_category, _Unset
+        ):
             features = parse_narration(text)
-            merchant = merchant if merchant is not None else features.merchant
-            upi_handle = upi_handle if upi_handle is not None else features.upi_handle
-            merchant_category = (
-                merchant_category
-                if merchant_category is not None
-                else features.merchant_category
-            )
+            if isinstance(merchant, _Unset):
+                merchant = features.merchant
+            if isinstance(upi_handle, _Unset):
+                upi_handle = features.upi_handle
+            if isinstance(merchant_category, _Unset):
+                merchant_category = features.merchant_category
+
+        merchant = str(merchant or "")
+        upi_handle = str(upi_handle or "")
 
         # --- Layer 1: user rules, which always win -------------------------
         for rule in reversed(self.user_rules):
@@ -249,7 +274,9 @@ class RuleEngine:
                 merchant=getattr(row, "merchant", ""),
                 upi_handle=getattr(row, "upi_handle", ""),
                 direction=getattr(row, "direction", None),
-                merchant_category=getattr(row, "merchant_category", None),
+                # The column is authoritative here: add_features already filled
+                # it in, so a null means "not a known merchant", not "unknown".
+                merchant_category=_clean_category(getattr(row, "merchant_category", None)),
             )
             for row in work.itertuples(index=False)
         ]
@@ -259,6 +286,21 @@ class RuleEngine:
         work["confidence"] = [h.confidence if h.is_hit else None for h in hits]
         work["reason"] = [h.reason or None for h in hits]
         return work
+
+
+def _clean_category(value: object) -> str | None:
+    """Normalize a merchant-category cell to a string or None.
+
+    pandas stores a missing value as NaN rather than None, and NaN is truthy, so
+    without this every row would look like a dictionary hit on the category
+    "nan".
+    """
+    if value is None:
+        return None
+    if isinstance(value, float) and pd.isna(value):
+        return None
+    text = str(value).strip()
+    return text or None
 
 
 #: Characters that make a keyword rule a regex rather than a literal.
