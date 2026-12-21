@@ -449,3 +449,58 @@ class TestAgainstGeneratedData:
         business = labelled[~labelled["true_is_person"] & (labelled["true_mode"] != "ATM")]
         coverage = business["merchant_category"].notna().mean()
         assert coverage > 0.85, f"dictionary coverage {coverage:.1%}"
+
+
+class TestFuzzyMatchNeedsAliasCoverage:
+    """A subset match in the wrong direction is not a match.
+
+    ``token_set_ratio`` returns a perfect 100 whenever one string's tokens are a
+    subset of the other's, in either direction, and only one of those directions
+    means anything. A bare ``SBI`` scored 100 against ``SBI CARD``,
+    ``SBI MUTUAL FUND`` and ``SBI FUNDS`` simultaneously - three different
+    categories - and which one won was down to the order the library returned
+    them in. Found while chasing a person's UPI narration that was categorized
+    as Transport because its trailing ``Paytm`` token matched ``PAYTM FASTAG``.
+    """
+
+    @pytest.mark.parametrize("probe", ["PAYTM", "SBI", "GOOGLE"])
+    def test_a_bare_brand_token_does_not_claim_a_specific_product(self, probe):
+        # Better to send these to the model, which at least reports low
+        # confidence, than to assert a category picked by list order.
+        assert normalize_merchant(probe).category is None
+
+    @pytest.mark.parametrize(
+        ("probe", "expected"),
+        [
+            ("SWIGGYY", "SWIGGY"),            # misspelling
+            ("SWIGGY INSTAMART", "SWIGGY"),   # extra words in the probe are fine
+            ("ZOMATO LTD", "ZOMATO"),         # legal suffix
+            ("AMAZON PAY", "AMAZON"),         # generic word in the alias
+            ("MORE RETAIL", "MORE RETAIL"),   # generic store word on both sides
+        ],
+    )
+    def test_genuine_matches_still_resolve(self, probe, expected):
+        assert normalize_merchant(probe).name == expected
+
+    def test_a_generic_store_word_is_not_held_against_the_alias(self):
+        # clean_merchant strips RETAIL from the narration, so it must strip it
+        # from the alias too or the comparison is between unlike things.
+        assert normalize_merchant("MORE").category == "Groceries"
+
+    @pytest.mark.xfail(
+        reason=(
+            "Separate weakness: a bare bank token matches a one-character-different "
+            "alias (HDFC against HDFCL) on single-token character similarity, which "
+            "the alias-coverage guard cannot see. Recorded rather than quietly "
+            "dropped; the fix is in the merchant dictionary, not here."
+        ),
+        strict=True,
+    )
+    def test_a_bare_bank_token_is_a_known_gap(self):
+        assert normalize_merchant("HDFC").category is None
+
+    def test_the_trailing_psp_token_no_longer_hijacks_the_category(self):
+        features = parse_narration(
+            "UPI-VIKRAM SINGH-9879852004@apl-SBIN0000001-681824827917-Paytm"
+        )
+        assert features.merchant_category != "Transport"

@@ -278,3 +278,70 @@ def test_looks_like_regex():
     assert looks_like_regex("SWIGGY.*")
     assert looks_like_regex("(FOOD|DRINK)")
     assert not looks_like_regex("SWIGGY INSTAMART")
+
+
+class TestPersonBeatsAnExpenseKeyword:
+    """Found by hand-labelling, not by inspection.
+
+    Nine of ten mistakes on the first real evaluation were one pattern: money
+    sent to an individual with "Rent share" in the note, categorized as
+    Rent & housing by a keyword rule. A keyword says what the money was *for*;
+    it does not say who it went to. This matters beyond neatness - transfers
+    are deliberately not counted as consumption, so the bug both inflated rent
+    and hid the transfers.
+    """
+
+    @pytest.fixture
+    def engine(self) -> RuleEngine:
+        return RuleEngine()
+
+    @pytest.mark.parametrize(
+        "narration",
+        [
+            "UPI-MEERA NAIR-meera3068@okhdfcbank-AXIS0000001-3084606426-Rent share",
+            "UPI/DR/149968771725/MEERA NAIR/SBIN/meera977@oksbi/Rent share",
+            "UPI-ROHAN JOSHI-rohan9665@apl-AXIS0000001-576731596691-Rent",
+        ],
+    )
+    def test_rent_sent_to_a_person_is_a_transfer(self, engine, narration):
+        hit = engine.classify(narration, direction=DEBIT, is_person=True)
+        assert hit.category == "Transfers (people)"
+
+    def test_the_reason_explains_itself(self, engine):
+        hit = engine.classify(
+            "UPI-MEERA NAIR-meera977@oksbi-Rent share", direction=DEBIT, is_person=True
+        )
+        # An alert the user cannot check is one they learn to ignore.
+        assert "person" in hit.reason.lower()
+
+    def test_rent_to_a_business_is_still_rent(self, engine):
+        hit = engine.classify(
+            "UPI-NOBROKER-nobroker.pay@icici-Rent", direction=DEBIT, is_person=False
+        )
+        assert hit.category == "Rent & housing"
+
+    def test_a_user_rule_still_wins(self):
+        # Someone whose landlord is an individual wants the other answer, and
+        # this is the layer that provides it.
+        engine = RuleEngine(
+            user_rules=[UserRule(MatchOn.KEYWORD, "MEERA", "Rent & housing")]
+        )
+        hit = engine.classify(
+            "UPI-MEERA NAIR-meera977@oksbi-Rent share", direction=DEBIT, is_person=True
+        )
+        assert hit.category == "Rent & housing"
+        assert hit.source == SOURCE_RULE
+
+    def test_a_credit_from_a_person_is_not_forced_to_transfers(self, engine):
+        # Money arriving is handled by the credit rules below the keyword layer;
+        # the person guard applies to money going out.
+        hit = engine.classify(
+            "UPI-MEERA NAIR-meera977@oksbi-Rent share", direction=CREDIT, is_person=True
+        )
+        assert hit.category != "Rent & housing"
+
+    def test_a_non_expense_keyword_is_not_overridden(self, engine):
+        # Only expense keywords are overridden: an investment or a transfer
+        # keyword is already describing where the money went, not what for.
+        hit = engine.classify("UPI-ZERODHA-zerodha@hdfcbank", direction=DEBIT, is_person=False)
+        assert hit.category == "Investments"

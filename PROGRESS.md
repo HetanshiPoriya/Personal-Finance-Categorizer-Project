@@ -10,7 +10,7 @@ Phases 0 through 6 are committed and pushed.
 
 ## Verification at the last full run
 
-- `python -m pytest -q` - **738 passing, 0 failing**
+- `python -m pytest -q` - **757 passing, 0 failing** (one strict xfail, a recorded known gap)
 - `python -m ruff check .` - **All checks passed**
 
 Both were run after the Phase 6 commit, with every dashboard page included.
@@ -129,6 +129,29 @@ quoted from memory, and says where the build departs from the spec: no global
 LightGBM forecaster (12 months is 12 points per category, so it would fit
 noise), and no real hand-labelled evaluation set yet.
 
+### Real-data evaluation tooling
+
+The project's open gap was that every figure came from synthetic data.
+`scripts/make_label_set.py` builds a stratified labelling sheet from your own
+statements and `scripts/evaluate_real.py` scores a filled-in one, reporting each
+layer separately, re-weighting the strata back to the real distribution, and
+comparing against the synthetic figure.
+
+**Running it against the demo ground truth immediately found two real
+categorizer bugs**, which is the argument for having built it:
+
+- A narration keyword was overriding the person signal, so "Rent share" sent to
+  a flatmate became Rent & housing rather than a transfer. Nine of ten mistakes
+  on the first run were this pattern; Rent & housing precision was 0.47.
+- `token_set_ratio` scores a perfect 100 on a subset match in *either*
+  direction, so a bare `SBI` matched `SBI CARD`, `SBI MUTUAL FUND` and
+  `SBI FUNDS` at once and the winner was list order. Fuzzy matches now require
+  the alias's tokens to be covered by the probe.
+
+Both have regression tests. A third, narrower gap (a bare bank token matching a
+one-character-different alias) is recorded as a strict xfail so it cannot
+silently disappear.
+
 ### Deployment
 
 `docs/deployment.md`, `.streamlit/config.toml` and `requirements.txt` are in
@@ -155,13 +178,11 @@ routes return 200 over HTTP with nothing in the server log.
 - **README screenshots.** The pages render and serve correctly, but capturing
   images needs a browser, which the session that built this did not have. They
   have to be taken by hand.
-- Evaluation on real, hand-labelled data. This is rule 3 of the spec and the
-  project's one genuine gap: every number measured so far is on synthetic data.
-  The infrastructure exists (`dataset_from_transactions` takes real labelled
-  rows, and the correction log is the collection mechanism), but a few hundred
-  hand-labelled real transactions are still needed before any accuracy claim is
-  made about real statements. It is stated openly in
-  `docs/design-decisions.md` rather than left to be discovered.
+- **Labelling your own transactions.** The tooling is built and tested
+  (`scripts/make_label_set.py` and `scripts/evaluate_real.py`); what remains is
+  sitting down with a sheet of 300 rows and filling in the `true_category`
+  column. That is the last thing standing between the current synthetic figures
+  and a real accuracy claim, and it cannot be automated - it is the labelling.
 
 ## Notes for whoever picks this up
 

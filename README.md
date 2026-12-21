@@ -120,6 +120,31 @@ vocabulary of category head nouns: `PHARMACY`, `KIRANA`, `PETROL PUMP`,
   than the 0.10 target. The ranking is reliable enough for the review queue, but
   the absolute confidences are a little overconfident and are worth revisiting.
 
+**Measuring it on your own statements.** The figures above are measured on
+synthetic data, which is the project's one real gap. The tooling to close it is
+in the repository:
+
+```bash
+python scripts/make_label_set.py --n 300        # build a labelling sheet
+# fill in the true_category column, then:
+python scripts/evaluate_real.py data/labeled/label-set-*.csv
+```
+
+The sheet is stratified rather than random - every category represented,
+low-confidence rows over-sampled because that is where the errors are, confident
+rows kept because a sheet of only hard cases measures the hard cases rather than
+the system. The evaluator scores each layer separately (a dictionary settling
+80% of rows at 99% hides the model's contribution in any combined figure),
+re-weights the strata back to the real distribution, and prints the gap against
+the synthetic number.
+
+Building it immediately earned its keep: the first run surfaced two real bugs -
+a narration keyword overriding the person signal, so "Rent share" sent to a
+flatmate became a rent payment, and a fuzzy subset match in the wrong direction,
+so a bare `SBI` matched `SBI CARD`, `SBI MUTUAL FUND` and `SBI FUNDS`
+simultaneously. Both are described in
+[`docs/design-decisions.md`](docs/design-decisions.md).
+
 Why **macro-F1** and not accuracy: the class distribution is extremely skewed —
 food and transport dominate, while Education may be a handful of rows. Accuracy
 is maximised by ignoring the small categories, which is precisely the failure a

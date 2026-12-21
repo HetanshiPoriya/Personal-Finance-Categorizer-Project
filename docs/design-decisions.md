@@ -115,6 +115,16 @@ rather than just assert that the code runs.
 pipeline works and that the generalisation gap is closed. They are not evidence
 of real-world accuracy, and the next paragraph is about why.
 
+**The labelling tooling now exists**, which is the part that was blocking the
+real measurement. `scripts/make_label_set.py` builds a stratified sheet from
+your own statements - every category represented, low-confidence rows
+over-sampled because that is where the errors are, but confident rows included
+too, since a sheet of only hard cases measures the hard cases rather than the
+system. `scripts/evaluate_real.py` scores a filled-in sheet, reports each layer
+separately, re-weights the strata back to the real distribution, and prints the
+gap against the synthetic figure. What is still missing is the labelling
+itself.
+
 ---
 
 ## 4. Why evaluate on real data only? Why separate seen vs unseen merchants?
@@ -206,6 +216,39 @@ transaction, where a retrain changes nothing until it runs.
 The model-only alternative also fails the thing users actually complain about:
 one wrong category on a merchant they use weekly, appearing again every week
 until the next training run.
+
+**Two bugs in this layering were found by running the evaluation harness, not by
+reading the code**, which is the argument for building it:
+
+- **A keyword was overriding the person signal.** "Rent share" sent to
+  `meera977@oksbi` was categorized as Rent & housing. A keyword says what the
+  money was *for*; it does not say who it went to. Splitting rent with a
+  flatmate is a transfer between individuals, and the distinction matters
+  because transfers are deliberately excluded from consumption - so the bug
+  both inflated rent and hid the transfers. Nine of ten mistakes on the first
+  run were this one pattern, and Rent & housing precision was 0.47. The guard
+  is narrowed to expense keywords, because the person signal is only "consumer
+  PSP handle and nothing says business" - too weak to route every payment on,
+  strong enough to stop a keyword overriding it. Someone whose landlord is an
+  individual wants the other answer, and the user-rule layer already provides
+  it.
+- **A subset match in the wrong direction.** `token_set_ratio` returns a perfect
+  100 whenever one string's tokens are a subset of the other's, *in either
+  direction*, and only one direction means anything. Extra words in the probe
+  are fine - `SWIGGY INSTAMART` is Swiggy. Extra words in the alias are not:
+  `PAYTM` is not `PAYTM FASTAG`. Unchecked, a bare `SBI` scored 100 against
+  `SBI CARD`, `SBI MUTUAL FUND` and `SBI FUNDS` at once - three different
+  categories - and the winner was whichever the library returned first. A
+  person's UPI narration ending in `Paytm` was being categorized as Transport.
+  Fuzzy matches now require the alias's tokens to be covered by the probe, with
+  the alias cleaned the same way the probe was so that generic store words
+  (`MORE RETAIL` to `MORE`) are not held against it.
+
+A **known gap** is recorded as a strict `xfail` rather than left to be
+rediscovered: a bare bank token still matches a one-character-different alias
+(`HDFC` against `HDFCL`) through single-token character similarity, which the
+coverage guard cannot see. The fix belongs in the merchant dictionary rather
+than in the matcher.
 
 ---
 

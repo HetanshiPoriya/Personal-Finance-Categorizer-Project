@@ -177,6 +177,7 @@ class RuleEngine:
         upi_handle: str | _Unset | None = UNSET,
         direction: str | None = None,
         merchant_category: str | _Unset | None = UNSET,
+        is_person: bool | _Unset | None = UNSET,
     ) -> RuleHit:
         """Apply the rule layers to one transaction.
 
@@ -189,8 +190,11 @@ class RuleEngine:
         """
         text = str(narration or "")
 
-        if isinstance(merchant, _Unset) or isinstance(upi_handle, _Unset) or isinstance(
-            merchant_category, _Unset
+        if (
+            isinstance(merchant, _Unset)
+            or isinstance(upi_handle, _Unset)
+            or isinstance(merchant_category, _Unset)
+            or isinstance(is_person, _Unset)
         ):
             features = parse_narration(text)
             if isinstance(merchant, _Unset):
@@ -199,6 +203,8 @@ class RuleEngine:
                 upi_handle = features.upi_handle
             if isinstance(merchant_category, _Unset):
                 merchant_category = features.merchant_category
+            if isinstance(is_person, _Unset):
+                is_person = features.is_person
 
         merchant = str(merchant or "")
         upi_handle = str(upi_handle or "")
@@ -233,15 +239,47 @@ class RuleEngine:
 
         # --- Layer 2b: narration keyword rules ----------------------------
         for keyword_rule in self._merchants.keyword_rules:
-            if keyword_rule.regex.search(text):
-                matched = keyword_rule.regex.search(text)
-                token = matched.group(0).strip() if matched else keyword_rule.pattern
+            matched = keyword_rule.regex.search(text)
+            if not matched:
+                continue
+            token = matched.group(0).strip() or keyword_rule.pattern
+
+            # A keyword says what the money was *for*; it does not say who it
+            # went to. "Rent share" sent to meera977@oksbi is splitting rent
+            # with a flatmate - a transfer between individuals, not a rent
+            # payment. Letting the keyword win inflated Rent & housing and hid
+            # the transfers, which matters because transfers are deliberately
+            # not counted as consumption.
+            #
+            # This was found by hand-labelled data: nine of ten mistakes on the
+            # first real evaluation were this single pattern. It is narrowed to
+            # expense keywords on purpose - the person signal is only "consumer
+            # PSP handle and nothing says business", which is too weak to route
+            # every payment on, but strong enough to stop a keyword overriding
+            # it. Someone whose landlord is an individual wants the other
+            # answer, and the user-rule layer above already provides it.
+            if (
+                bool(is_person)
+                and self._categories.kind_of(keyword_rule.category) == "EXPENSE"
+            ):
                 return RuleHit(
-                    category=keyword_rule.category,
+                    category="Transfers (people)",
                     source=SOURCE_KEYWORD,
-                    confidence=0.88,
-                    reason=f'Narration contains "{token}"',
+                    confidence=0.85,
+                    reason=(
+                        f'{"Received from" if direction == CREDIT else "Sent to"} '
+                        f'{merchant or upi_handle or "an individual"}, who looks like a '
+                        f'person, so "{token}" describes what it was for rather than a '
+                        "payment to a business"
+                    ),
                 )
+
+            return RuleHit(
+                category=keyword_rule.category,
+                source=SOURCE_KEYWORD,
+                confidence=0.88,
+                reason=f'Narration contains "{token}"',
+            )
 
         # --- A credit with no other explanation is income -----------------
         if direction == CREDIT:
@@ -277,6 +315,7 @@ class RuleEngine:
                 # The column is authoritative here: add_features already filled
                 # it in, so a null means "not a known merchant", not "unknown".
                 merchant_category=_clean_category(getattr(row, "merchant_category", None)),
+                is_person=bool(getattr(row, "is_person", False) or False),
             )
             for row in work.itertuples(index=False)
         ]

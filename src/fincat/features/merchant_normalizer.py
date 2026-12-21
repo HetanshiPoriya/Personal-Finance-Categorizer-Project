@@ -194,6 +194,42 @@ class MerchantMatch:
         return self.how != "unmatched"
 
 
+def _alias_coverage(probe: str, alias: str) -> float:
+    """Share of the *alias's* tokens that the probe accounts for.
+
+    ``token_set_ratio`` returns a perfect 100 whenever one string's tokens are a
+    subset of the other's, in either direction, and only one of those directions
+    is a real match.
+
+    Extra words in the *probe* are fine: ``SWIGGY INSTAMART`` is Swiggy. Extra
+    words in the *alias* are not: ``PAYTM`` is not ``PAYTM FASTAG``, because
+    FASTAG is the part that identifies the merchant. Unchecked, a bare ``SBI``
+    scored 100 against ``SBI CARD``, ``SBI MUTUAL FUND`` and ``SBI FUNDS`` at
+    once - three different categories - and the winner was whichever the
+    library happened to return first.
+
+    The alias is cleaned the same way the probe was, so generic store words are
+    not held against it. ``MORE RETAIL`` cleans to ``MORE``, which is what a
+    narration reading ``MORE RETAIL DELHI`` also cleans to; comparing a cleaned
+    probe against an uncleaned alias would reject that genuine match while
+    still letting ``PAYTM FASTAG`` through, since FASTAG is not generic.
+    """
+    probe_tokens = [t for t in probe.upper().split() if t]
+    alias_tokens = [t for t in clean_merchant(alias).upper().split() if t]
+    if not alias_tokens:
+        # The alias was entirely generic; fall back to its raw tokens rather
+        # than treating it as vacuously covered.
+        alias_tokens = [t for t in alias.upper().split() if t]
+    if not alias_tokens:
+        return 0.0
+    covered = sum(
+        1
+        for token in alias_tokens
+        if any(fuzz.ratio(token, candidate) >= 85 for candidate in probe_tokens)
+    )
+    return covered / len(alias_tokens)
+
+
 @lru_cache(maxsize=4096)
 def _fuzzy_lookup(cleaned: str, threshold: int, min_length: int) -> tuple[str, float] | None:
     """Best fuzzy alias match for a cleaned merchant string, or None."""
@@ -204,13 +240,18 @@ def _fuzzy_lookup(cleaned: str, threshold: int, min_length: int) -> tuple[str, f
         return None
     # token_set_ratio handles extra words ("SWIGGY INSTAMART" vs "SWIGGY") and
     # reordering, which is how merchant strings actually vary.
-    hit = process.extractOne(cleaned, aliases, scorer=fuzz.token_set_ratio)
-    if hit is None:
-        return None
-    alias, score, _index = hit
-    if score < threshold:
-        return None
-    return alias, float(score)
+    #
+    # Several candidates are considered rather than one, because the top scorer
+    # can be rejected by the coverage check below while a genuine match sits
+    # just under it.
+    hits = process.extract(cleaned, aliases, scorer=fuzz.token_set_ratio, limit=10)
+    for alias, score, _index in hits:
+        if score < threshold:
+            break
+        if _alias_coverage(cleaned, alias) < 0.999:
+            continue
+        return alias, float(score)
+    return None
 
 
 def normalize_merchant(

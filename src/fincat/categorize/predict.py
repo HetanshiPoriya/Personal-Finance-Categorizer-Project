@@ -95,6 +95,7 @@ class Categorizer:
             upi_handle=upi_handle,
             direction=direction,
             merchant_category=merchant_category,
+            is_person=UNSET if is_person is None else is_person,
         )
         if hit.is_hit:
             return CategoryDecision(
