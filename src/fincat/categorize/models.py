@@ -114,7 +114,12 @@ def build_tfidf_lr_pipeline(
         max_iter=2000,
         class_weight="balanced",  # small categories matter; macro-F1 is the metric
         random_state=random_state,
-        n_jobs=None,
+        # n_jobs is deliberately not passed. It was set to None, which is the
+        # default, so it did nothing except create a compatibility surface -
+        # and scikit-learn removed it from LogisticRegression, which broke
+        # training entirely on a newer version than the one developed against.
+        # CI caught it; a local run never could, because the local install was
+        # older.
     )
     if calibrate:
         # Logistic regression is already reasonably calibrated, but class

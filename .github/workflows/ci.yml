@@ -40,6 +40,14 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e ".[app,dev]"
 
+      - name: Show resolved dependency versions
+        # Dependencies are deliberately unpinned at the top end, so a release
+        # can break the build without the code changing. That is a feature
+        # given CI exists to catch it - scikit-learn removing an argument was
+        # found exactly this way - but only if the version is recorded when it
+        # happens.
+        run: pip list | grep -iE "scikit-learn|pandas|numpy|streamlit|plotly|pdfplumber|rapidfuzz|reportlab"
+
       - name: Lint
         run: python -m ruff check .
 
