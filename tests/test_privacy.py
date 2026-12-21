@@ -71,8 +71,10 @@ class TestWhatIsRemoved:
         """The real check: the name must not appear in any cell at all."""
         out, _ = anonymize_frame(_frame())
 
-        haystack = out.astype(str).to_numpy().ravel()
-        assert not any("PRIYA" in cell.upper() for cell in haystack)
+        # str() per cell, not .astype(str): newer pandas leaves a missing
+        # value as NaN rather than the string "nan".
+        haystack = [str(cell).upper() for cell in out.to_numpy().ravel()]
+        assert not any("PRIYA" in cell for cell in haystack)
 
     def test_personal_handles_are_masked_but_keep_the_bank(self):
         out, report = anonymize_frame(_frame())

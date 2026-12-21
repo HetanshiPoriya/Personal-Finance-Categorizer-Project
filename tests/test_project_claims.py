@@ -24,8 +24,12 @@ import re
 from pathlib import Path
 
 import pytest
-import tomllib
 import yaml
+
+try:  # tomllib is stdlib from 3.11; the CI matrix still covers 3.10
+    import tomllib
+except ModuleNotFoundError:  # pragma: no cover - only on Python 3.10
+    import tomli as tomllib
 
 from fincat.analytics.forecast import BASELINE, METHODS
 from fincat.config import load_settings
@@ -107,7 +111,13 @@ class TestPackaging:
     def test_every_optional_extra_is_actually_used(self):
         """An extra nobody imports installs weight and changes nothing."""
         extras = _pyproject().get("project", {}).get("optional-dependencies", {})
-        code = _code_text()
+        # The tests count as a use: a dev extra exists to support them. This
+        # check caught its own narrowness when ``tomli`` was added for the
+        # Python 3.10 leg and only ``tests/`` imports it.
+        code = _code_text() + "\n".join(
+            path.read_text(encoding="utf-8")
+            for path in (PROJECT_ROOT / "tests").rglob("*.py")
+        )
         # Tooling is invoked as a command, not imported.
         tooling = {"pytest", "pytest-cov", "ruff", "streamlit", "plotly"}
 
