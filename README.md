@@ -226,6 +226,21 @@ is actually executed.
 
 ---
 
+## Deploying
+
+[`docs/deployment.md`](docs/deployment.md) covers Streamlit Community Cloud,
+Docker and the local route, and the one decision that shapes all of them: **a
+public instance must never be able to see a real statement.** Set
+`FINCAT_PUBLIC_INSTANCE=true` on a hosted deployment and the Upload page says
+so before it accepts anything.
+
+The trained model is 22 MB and is not in git - a binary rewritten on every
+retrain does not belong in version history - so a fresh deployment trains one on
+first load, which takes about 15 seconds and is cached for the life of the
+process.
+
+---
+
 ## Design decisions
 
 [`docs/design-decisions.md`](docs/design-decisions.md) works through the

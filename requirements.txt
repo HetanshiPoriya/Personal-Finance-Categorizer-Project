@@ -1,0 +1,17 @@
+# Pinned for deployment. The authoritative dependency list is pyproject.toml;
+# this file exists because Streamlit Community Cloud installs from it.
+#
+# Install locally with `pip install -e ".[app,dev]"` instead, which gives you
+# the package itself in editable mode.
+
+pandas>=2.2
+numpy>=1.26
+python-dateutil>=2.9
+PyYAML>=6.0
+pdfplumber>=0.11
+rapidfuzz>=3.9
+scikit-learn>=1.5
+joblib>=1.4
+reportlab>=4.0
+streamlit>=1.33
+plotly>=5.20

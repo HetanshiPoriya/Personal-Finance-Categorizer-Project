@@ -10,7 +10,7 @@ Phases 0 through 6 are committed and pushed.
 
 ## Verification at the last full run
 
-- `python -m pytest -q` - **733 passing, 0 failing**
+- `python -m pytest -q` - **738 passing, 0 failing**
 - `python -m ruff check .` - **All checks passed**
 
 Both were run after the Phase 6 commit, with every dashboard page included.
@@ -129,11 +129,32 @@ quoted from memory, and says where the build departs from the spec: no global
 LightGBM forecaster (12 months is 12 points per category, so it would fit
 noise), and no real hand-labelled evaluation set yet.
 
+### Deployment
+
+`docs/deployment.md`, `.streamlit/config.toml` and `requirements.txt` are in
+place, along with two things that came out of writing the guide:
+
+- **A public-instance notice.** `FINCAT_PUBLIC_INSTANCE=true`, or
+  `privacy.public_instance` in settings, makes the Upload page say plainly that
+  a real statement should not be uploaded to a shared server. Arguing for it in
+  a document and not implementing it would have been the wrong way round.
+- **Model bootstrap.** The trained model is 22 MB and stays out of git, so a
+  fresh deployment has none. `get_model()` trains one on first load (about 15
+  seconds, cached per process) rather than leaving every unlisted merchant
+  falling to the fallback category. Saving is best effort, since a hosted
+  filesystem is often read only.
+
+Verified by running the app for real, not only through AppTest: all eleven
+routes return 200 over HTTP with nothing in the server log.
+
 ## Still open
 
-- A demo deployment. The app runs locally; publishing it needs an account that
-  only the repository owner can set up.
-- README screenshots. The pages render, but no images have been captured.
+- **Pressing the button on a deployment.** Everything needed is committed, but
+  creating the app on Streamlit Community Cloud needs the repository owner's
+  account.
+- **README screenshots.** The pages render and serve correctly, but capturing
+  images needs a browser, which the session that built this did not have. They
+  have to be taken by hand.
 - Evaluation on real, hand-labelled data. This is rule 3 of the spec and the
   project's one genuine gap: every number measured so far is on synthetic data.
   The infrastructure exists (`dataset_from_transactions` takes real labelled

@@ -7,6 +7,7 @@ Streamlit's cache handles that, keyed on the data so results do not go stale.
 
 from __future__ import annotations
 
+import contextlib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -43,10 +44,43 @@ def get_database() -> Database:
     return Database.default()
 
 
-@st.cache_resource
+@st.cache_resource(show_spinner=False)
 def get_model() -> CategoryModel | None:
-    """The trained categorizer, or None if it has not been trained yet."""
-    return load_default_model()
+    """The trained categorizer.
+
+    A fresh deployment has no model file - the trained model is 22 MB, which
+    does not belong in git where it would be rewritten on every retrain. Since
+    training takes about 13 seconds on the synthetic set, a missing model is
+    trained once on startup rather than left absent: without it every unlisted
+    merchant falls to the fallback category and the app looks broken for
+    reasons that have nothing to do with the app.
+
+    Saving is best effort. A hosted filesystem is often read only, and the
+    in-memory model is cached for the life of the process either way.
+    """
+    model = load_default_model()
+    if model is not None:
+        return model
+
+    if not load_settings().get("categorizer.bootstrap_on_first_run", True):
+        return None
+
+    from fincat.categorize.dataset import build_synthetic_dataset
+    from fincat.categorize.models import train_model
+
+    with st.spinner("First run: training the categorizer, about 15 seconds..."):
+        dataset = build_synthetic_dataset(
+            n_per_merchant=int(load_settings().get("categorizer.bootstrap_per_merchant", 8)),
+            include_unknown_merchants=int(
+                load_settings().get("categorizer.bootstrap_unknown_merchants", 5000)
+            ),
+        )
+        model = train_model(dataset)
+
+    # A hosted filesystem is often read only; the cached model still works.
+    with contextlib.suppress(OSError):
+        model.save(model_dir())
+    return model
 
 
 def get_categorizer() -> Categorizer:

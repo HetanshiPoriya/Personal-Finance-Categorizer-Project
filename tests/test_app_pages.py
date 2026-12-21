@@ -13,6 +13,7 @@ CI is what keeps that from being discovered by the person using it.
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 import pytest
@@ -138,3 +139,113 @@ def test_empty_pages_do_not_pretend_to_have_data(database):
     _assert_clean(app, page)
     said_something = bool(app.info) or bool(app.warning) or bool(app.success)
     assert said_something, "An empty page must explain why it is empty"
+
+
+class TestModelBootstrap:
+    """A fresh deployment has no model file.
+
+    The trained model is 22 MB and is not in git, so a deployed app starts
+    without one. Without the bootstrap every unlisted merchant falls to the
+    fallback category and the app looks broken for reasons unrelated to the
+    app, so this path is worth a test even though it never runs locally.
+    """
+
+    def test_a_missing_model_is_trained_rather_than_left_absent(self, monkeypatch, tmp_path):
+        import streamlit as st
+
+        import fincat.categorize.models as models_module
+
+        sys.path.insert(0, str(APP))
+        import state
+
+        monkeypatch.setattr(state, "load_default_model", lambda: None)
+        monkeypatch.setattr(state, "model_dir", lambda: tmp_path / "models")
+        # Keep the test quick: the bootstrap size is a setting for this reason.
+        monkeypatch.setattr(
+            state,
+            "load_settings",
+            lambda: _Settings({"categorizer.bootstrap_unknown_merchants": 400,
+                               "categorizer.bootstrap_per_merchant": 3}),
+        )
+        st.cache_resource.clear()
+        try:
+            model = state.get_model()
+        finally:
+            st.cache_resource.clear()
+
+        assert isinstance(model, models_module.CategoryModel)
+        assert len(model.classes) >= 2
+        # Saved where it can be picked up next time, when the filesystem allows.
+        assert (tmp_path / "models").is_dir()
+
+    def test_the_bootstrap_can_be_turned_off(self, monkeypatch):
+        import streamlit as st
+
+        sys.path.insert(0, str(APP))
+        import state
+
+        monkeypatch.setattr(state, "load_default_model", lambda: None)
+        monkeypatch.setattr(
+            state,
+            "load_settings",
+            lambda: _Settings({"categorizer.bootstrap_on_first_run": False}),
+        )
+        st.cache_resource.clear()
+        try:
+            assert state.get_model() is None
+        finally:
+            st.cache_resource.clear()
+
+
+class _Settings:
+    """Minimal stand-in for the settings object, for the bootstrap tests."""
+
+    def __init__(self, values: dict):
+        self._values = values
+
+    def get(self, path: str, default=None):
+        return self._values.get(path, default)
+
+
+class TestPublicInstanceNotice:
+    """A public deployment must warn before it accepts an upload.
+
+    The app's premise is that financial data stays on the owner's machine. A
+    hosted instance breaks that for anyone who uploads a real statement to it,
+    so the notice is a correctness requirement, not decoration.
+    """
+
+    PAGE = APP / "pages" / "1_Upload.py"
+
+    def test_no_warning_on_a_local_instance(self, database, monkeypatch):
+        monkeypatch.delenv("FINCAT_PUBLIC_INSTANCE", raising=False)
+        app = _run(self.PAGE)
+        _assert_clean(app, self.PAGE)
+        assert not any("public demo" in str(e.value).lower() for e in app.error)
+
+    def test_the_environment_variable_turns_the_warning_on(self, database, monkeypatch):
+        monkeypatch.setenv("FINCAT_PUBLIC_INSTANCE", "true")
+        app = _run(self.PAGE)
+        _assert_clean(app, self.PAGE)
+        warnings = " ".join(str(e.value).lower() for e in app.error)
+        assert "do not upload a real bank statement" in warnings
+
+    def test_the_setting_turns_the_warning_on(self, database, monkeypatch):
+        import fincat.config as cfg
+
+        monkeypatch.delenv("FINCAT_PUBLIC_INSTANCE", raising=False)
+        real = cfg.load_settings()
+
+        class _Public:
+            def get(self, path, default=None):
+                if path == "privacy.public_instance":
+                    return True
+                return real.get(path, default)
+
+            def path(self, name):
+                return real.path(name)
+
+        monkeypatch.setattr(cfg, "load_settings", lambda: _Public())
+        app = _run(self.PAGE)
+        _assert_clean(app, self.PAGE)
+        assert any("public demo" in str(e.value).lower() for e in app.error)

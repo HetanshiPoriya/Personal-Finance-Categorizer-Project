@@ -26,6 +26,11 @@ categorizer:
   model: tfidf_lr
   confidence_threshold: 0.70         # below this -> "Needs review"
   retrain_after_corrections: 50
+  # A fresh deployment has no model file: train one on first run rather than
+  # leaving every unlisted merchant to fall to the fallback category.
+  bootstrap_on_first_run: true
+  bootstrap_per_merchant: 8
+  bootstrap_unknown_merchants: 5000
   tfidf:
     char_ngram_range: [2, 5]
     word_ngram_range: [1, 2]
@@ -67,3 +72,9 @@ privacy:
   mask_account_numbers: true
   store_pdf_passwords: false
   anonymize_on_export: true
+  # Set to true on a public deployment. It does not change what the app does
+  # with a file; it tells visitors not to upload a real statement to an
+  # instance whose filesystem the owner does not control. Can also be set with
+  # the FINCAT_PUBLIC_INSTANCE environment variable, which is easier on a host
+  # where editing this file means a redeploy.
+  public_instance: false

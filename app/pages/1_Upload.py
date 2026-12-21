@@ -8,6 +8,7 @@ buried, and every warning the parser raised is listed.
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -22,6 +23,7 @@ import streamlit as st  # noqa: E402
 
 from fincat.analytics.anomalies import apply_to_frame, detect_all  # noqa: E402
 from fincat.analytics.recurring import detect_recurring  # noqa: E402
+from fincat.config import load_settings  # noqa: E402
 from fincat.features.narration import add_features  # noqa: E402
 from fincat.parsing.base import ParseError, PasswordRequiredError  # noqa: E402
 from fincat.parsing.loader import load_statement  # noqa: E402
@@ -39,10 +41,30 @@ page_setup("Upload", "📤")
 sidebar()
 
 st.title("Upload a statement")
-st.caption(
-    "PDF or CSV, from any of the supported banks. Files are read on this "
-    "machine and never uploaded anywhere."
-)
+
+# A public instance parses uploads on a filesystem its owner does not control,
+# which is the one thing this project is built not to do. Saying so is the
+# honest option; quietly accepting the file is not.
+_PUBLIC = os.environ.get("FINCAT_PUBLIC_INSTANCE", "").strip().lower() in {
+    "1",
+    "true",
+    "yes",
+} or bool(load_settings().get("privacy.public_instance", False))
+
+if _PUBLIC:
+    st.error(
+        "**This is a public demo. Do not upload a real bank statement.** "
+        "Files uploaded here are parsed on a shared server whose filesystem "
+        "nobody in this conversation controls. Use the synthetic demo "
+        "statements below, and run the app locally if you want to use it on "
+        "your own statements - it is three commands, and then nothing leaves "
+        "your machine."
+    )
+else:
+    st.caption(
+        "PDF or CSV, from any of the supported banks. Files are read on this "
+        "machine and never uploaded anywhere."
+    )
 
 database = get_database()
 

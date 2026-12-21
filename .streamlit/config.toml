@@ -1,0 +1,20 @@
+# Streamlit configuration.
+#
+# The theme is set here rather than per-page so the dashboard, which spans
+# eleven pages, reads as one application.
+
+[theme]
+base = "light"
+primaryColor = "#4C9A8F"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F4F7F8"
+textColor = "#1F2933"
+
+[server]
+# Statements are read into memory and parsed locally; nothing is written to a
+# Streamlit upload directory.
+maxUploadSize = 50
+
+[browser]
+# This is financial data. Nothing about how the app is used leaves the machine.
+gatherUsageStats = false
