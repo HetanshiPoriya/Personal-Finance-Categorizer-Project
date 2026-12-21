@@ -44,11 +44,30 @@ jobs:
         run: python -m ruff check .
 
       - name: Test
+        id: pytest
         # The page tests train a small model, so this is slower than a pure
         # unit suite. The timeout is generous rather than tight: a flake that
         # kills the run teaches nothing.
-        run: python -m pytest -q --durations=10
+        run: |
+          set -o pipefail
+          python -m pytest -q --durations=10 -rf --tb=short 2>&1 | tee pytest-output.txt
         timeout-minutes: 25
+
+      - name: Surface failures as annotations
+        # Downloading job logs needs repository admin rights, so a failure that
+        # only happens on a runner is otherwise invisible to anyone without
+        # them. Annotations are readable by everyone who can see the repo, and
+        # they put the failing test next to the code in a pull request.
+        if: failure() && steps.pytest.outcome == 'failure'
+        run: |
+          echo "--- failing tests ---"
+          grep -E '^(FAILED|ERROR)' pytest-output.txt | head -40 | while read -r line; do
+            echo "::error title=pytest::${line}"
+          done
+          echo "--- tail of output ---"
+          tail -60 pytest-output.txt | while read -r line; do
+            echo "::warning title=pytest-detail::${line}"
+          done
 
   # A separate job because it is a different kind of check: it proves the
   # pipeline runs end to end on a generated statement, which the unit tests
@@ -73,7 +92,17 @@ jobs:
         run: python scripts/make_sample_data.py
 
       - name: Train the categorizer
-        run: python scripts/train_categorizer.py --per-merchant 6 --no-save
+        id: train
+        run: |
+          set -o pipefail
+          python scripts/train_categorizer.py --per-merchant 6 --no-save 2>&1 | tee train-output.txt
+
+      - name: Surface training failure
+        if: failure() && steps.train.outcome == 'failure'
+        run: |
+          tail -40 train-output.txt | while read -r line; do
+            echo "::error title=train::${line}"
+          done
 
       - name: Import a statement and build a report
         run: |
