@@ -10,7 +10,8 @@ Phases 0 through 6 are committed and pushed.
 
 ## Verification at the last full run
 
-- `python -m pytest -q` - **768 passing, 0 failing**
+- `python -m pytest -q` - **773 passing, 0 failing**
+- CI green on Python 3.10 and 3.13, all four jobs
 - `python -m ruff check .` - **All checks passed**
 
 Both were run after the Phase 6 commit, with every dashboard page included.
@@ -174,6 +175,27 @@ them stop being run.
 
 Every step was run locally before committing, except the 3.10 leg, which cannot
 be checked without that interpreter.
+
+**CI failed on its first run, which is the whole point.** Three jobs went red
+from one cause and a fourth from another, and neither was findable locally:
+
+- **`LogisticRegression` no longer accepts `n_jobs`.** It was being passed as
+  `None`, which is the default, so it did nothing except create a
+  compatibility surface - and a newer scikit-learn than the local install has
+  removed it. That broke the training script, the pipeline job that runs it,
+  and every page test at once, because a fresh checkout has no model file and
+  the first-run bootstrap trains one. The local install was simply older.
+- **Password detection was matching the exception message.** pdfplumber wraps
+  what pdfminer raised, and what survives differs by version: `str(exc)` is
+  `"PDFPasswordIncorrect"` on the newer one and empty on the older one that
+  3.10 resolves to. A protected statement was being reported as a corrupt file,
+  which is worse than a vague error because it sends the user to re-download
+  something that was never broken. The exception type names carry the signal on
+  every version, so the whole cause chain is inspected now.
+
+Both have regression tests. Because job logs need repository admin rights, the
+test and training steps emit failures as annotations, which anyone who can see
+the repository can read - that is how the above was diagnosed at all.
 
 ### Deployment
 

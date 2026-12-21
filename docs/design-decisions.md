@@ -434,6 +434,35 @@ what turns it into a claim.
 
 ---
 
+## Bonus: what CI caught that local runs could not
+
+Worth having an answer to, because "the tests pass" is a claim about one
+machine until CI exists.
+
+The first CI run went red on three of four jobs. `LogisticRegression` no longer
+accepts `n_jobs`, which was being passed as `None` - the default, so it did
+nothing except create a compatibility surface. That one argument broke the
+training script, the end-to-end pipeline job, and every dashboard page test
+simultaneously, because a fresh checkout has no model file and the first-run
+bootstrap trains one. The local install was an older scikit-learn that still
+accepted it; no amount of local testing would have found this.
+
+The second, on the Python 3.10 leg: password detection matched the text of
+pdfplumber's exception, and what survives into that wrapper differs by version -
+`"PDFPasswordIncorrect"` on the newer one, the empty string on the older one
+3.10 resolves to. A password-protected statement was reported as a corrupt
+file. That is worse than a vague error: it sends someone to re-download a
+statement that was never broken. Detection now walks the exception's cause
+chain, whose type names carry the signal on every version tried.
+
+Both are the same shape of bug - an assumption about a dependency that held on
+one machine - and both are the reason the floor version is in the matrix at
+all. Dependency ranges are deliberately unpinned at the top end, so the test
+job records what they resolved to, since an unpinned range is only useful if
+you can see what it chose when something breaks.
+
+---
+
 ## 12. How did you protect users' financial data?
 
 The design rule is that financial data never leaves the machine, and the
