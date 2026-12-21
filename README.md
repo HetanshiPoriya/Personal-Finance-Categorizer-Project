@@ -66,9 +66,9 @@ Built in phases; this table tracks what actually works.
 | 1 | Parsing: CSV + 5 bank PDFs, normalization, balance check, dedupe | ✅ done |
 | 2 | Narration parsing, merchant normalization, training data | ✅ done |
 | 3 | Categorizer: rules + TF-IDF/LR, evaluation, feedback loop | ✅ done |
-| 4 | Analytics: recurring, anomalies, forecasting, budgets | 🔜 |
-| 5 | Streamlit dashboard | 🔜 |
-| 6 | Report export, end-to-end tests, demo deployment | 🔜 |
+| 4 | Analytics: recurring, anomalies, forecasting, budgets | ✅ done |
+| 5 | Streamlit dashboard | ✅ done |
+| 6 | Report export, natural-language questions, demo deployment | 🔜 |
 
 ---
 
@@ -162,6 +162,29 @@ streamlit run app/Home.py      # dashboard
 pytest                         # tests
 ruff check .                   # lint
 ```
+
+With no statements imported, start on the **Upload** page and load one of the
+synthetic demo statements from `sample_data/`.
+
+### The dashboard
+
+| Page | What it answers |
+|---|---|
+| Overview | What did I spend this month, is anything wrong, what is coming |
+| Upload | Read a PDF or CSV, with the balance check shown rather than hidden |
+| Transactions | Browse, filter and correct; corrections feed the next training run |
+| Categories | Where the money goes, against last month and against your own average |
+| Recurring | Subscriptions, what they cost per year, what is due, what did not arrive |
+| Anomalies | What looks unusual, each with the reason it was flagged |
+| Forecast | Next month's likely spend, its range, and how the method beat the baseline |
+| Budgets | Monthly limits, progress, and the projected overrun |
+| Model | How the three layers divide the work; retrain; manage rules |
+
+Every page is covered by a smoke test that runs it against both an empty
+database and a full synthetic year (`tests/test_app_pages.py`). Dashboard code
+fails in ways unit tests never reach - a column computed in the pipeline but
+never stored, a renamed dataclass field - and those only surface when the page
+is actually executed.
 
 ---
 
