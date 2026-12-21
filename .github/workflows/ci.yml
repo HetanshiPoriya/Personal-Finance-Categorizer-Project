@@ -1,0 +1,132 @@
+name: CI
+
+# Tests that only run when someone remembers to run them stop being run. This
+# is the same two commands the README gives, on every push and pull request.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # 3.10 is the floor pyproject.toml claims; 3.13 is what the project is
+        # developed on. The floor is tested because an untested claim is a
+        # guess - no 3.11-only feature is used anywhere in the source, but
+        # "should work" and "does work" are different statements, and a
+        # dependency can drop a version without the code changing at all.
+        python-version: ["3.10", "3.13"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[app,dev]"
+
+      - name: Lint
+        run: python -m ruff check .
+
+      - name: Test
+        # The page tests train a small model, so this is slower than a pure
+        # unit suite. The timeout is generous rather than tight: a flake that
+        # kills the run teaches nothing.
+        run: python -m pytest -q --durations=10
+        timeout-minutes: 25
+
+  # A separate job because it is a different kind of check: it proves the
+  # pipeline runs end to end on a generated statement, which the unit tests
+  # exercise in pieces but never as a whole from the command line.
+  pipeline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[app,dev]"
+
+      - name: Generate sample data
+        run: python scripts/make_sample_data.py
+
+      - name: Train the categorizer
+        run: python scripts/train_categorizer.py --per-merchant 6 --no-save
+
+      - name: Import a statement and build a report
+        run: |
+          python - <<'PY'
+          from fincat.parsing.loader import load_statement
+          from fincat.features.narration import add_features
+          from fincat.categorize.predict import Categorizer
+          from fincat.analytics.recurring import detect_recurring
+          from fincat.analytics.anomalies import detect_all, apply_to_frame
+          from fincat.storage.db import Database
+
+          result = load_statement("sample_data/demo_hdfc_statement.csv")
+          assert result.n_transactions > 0, "parsed nothing"
+          frame = add_features(result.transactions)
+          frame = Categorizer.load().categorize_frame(frame)
+          recurring = detect_recurring(frame)
+          ids = {i for p in recurring for i in p.transaction_ids}
+          frame["is_recurring"] = frame["txn_id"].isin(ids)
+          frame = apply_to_frame(frame, detect_all(frame))
+          saved = Database.default().save_transactions(frame)
+          print(f"{saved} transactions, {len(recurring)} recurring payments")
+          assert saved == result.n_transactions
+          PY
+          python scripts/make_report.py
+
+      - name: Check the report was written
+        run: |
+          test -s reports/*.pdf || { echo "No report produced"; exit 1; }
+          ls -la reports/
+
+  # Catches the mistake that cannot be undone: a real statement committed by
+  # accident. Cheap to run, and the cost of being wrong is permanent.
+  no-financial-data:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: No databases, raw statements or reports are tracked
+        run: |
+          bad=$(git ls-files | grep -E '(^|/)(data/raw/|data/labeled/|reports/)|\.(db|sqlite3?|duckdb|ofx|qif)$' || true)
+          if [ -n "$bad" ]; then
+            echo "These files must never be committed:"
+            echo "$bad"
+            exit 1
+          fi
+          echo "Clean."
+
+      - name: Every tracked PDF is a fixture or synthetic sample
+        run: |
+          bad=$(git ls-files '*.pdf' | grep -vE '^(tests/fixtures/|sample_data/)' || true)
+          if [ -n "$bad" ]; then
+            echo "PDFs outside tests/fixtures/ and sample_data/:"
+            echo "$bad"
+            exit 1
+          fi
+          echo "Clean."

@@ -487,20 +487,48 @@ class TestFuzzyMatchNeedsAliasCoverage:
         # from the alias too or the comparison is between unlike things.
         assert normalize_merchant("MORE").category == "Groceries"
 
-    @pytest.mark.xfail(
-        reason=(
-            "Separate weakness: a bare bank token matches a one-character-different "
-            "alias (HDFC against HDFCL) on single-token character similarity, which "
-            "the alias-coverage guard cannot see. Recorded rather than quietly "
-            "dropped; the fix is in the merchant dictionary, not here."
-        ),
-        strict=True,
-    )
-    def test_a_bare_bank_token_is_a_known_gap(self):
-        assert normalize_merchant("HDFC").category is None
+
 
     def test_the_trailing_psp_token_no_longer_hijacks_the_category(self):
         features = parse_narration(
             "UPI-VIKRAM SINGH-9879852004@apl-SBIN0000001-681824827917-Paytm"
         )
         assert features.merchant_category != "Transport"
+
+
+class TestBareBankTokensAreNotMerchants:
+    """A bank name on its own is the rail, not the payee.
+
+    ``UPI-VIKRAM SINGH-9879852004@apl-SBIN0000001-...-Paytm`` names three banks
+    and no merchant. A bare ``HDFC`` used to fuzzy-match the alias ``HDFCL`` at
+    88.9 - one character of difference in a five-character string is cheap
+    enough to clear the threshold - so every narration mentioning HDFC as the
+    rail was confidently categorized as an EMI payment.
+    """
+
+    @pytest.mark.parametrize(
+        "token", ["HDFC", "ICICI", "SBI", "AXIS", "KOTAK", "PAYTM", "PHONEPE"]
+    )
+    def test_a_bare_bank_token_claims_no_category(self, token):
+        assert normalize_merchant(token).category is None
+
+    @pytest.mark.parametrize(
+        ("name", "expected"),
+        [
+            ("HDFC ERGO", "Health"),
+            ("HDFC LOAN", "EMI & loans"),
+            ("HDFC MUTUAL FUND", "Investments"),
+        ],
+    )
+    def test_a_bank_plus_a_distinguishing_word_still_resolves(self, name, expected):
+        # The rejection applies only when the bank name is the whole candidate.
+        # Stripping the bank instead would destroy these outright.
+        assert normalize_merchant(name).category == expected
+
+    def test_a_listed_abbreviation_still_matches_exactly(self):
+        # HDFCL is rejected as a fuzzy match for HDFC but is still a real alias,
+        # so a narration that actually contains it resolves.
+        assert normalize_merchant("HDFCL").name == "HDFC LOAN"
+
+    def test_the_rule_does_not_swallow_genuine_fuzzy_matches(self):
+        assert normalize_merchant("SWIGGYY").name == "SWIGGY"

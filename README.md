@@ -1,5 +1,7 @@
 # Personal Finance Categorizer & Spend Predictor
 
+[![CI](https://github.com/HetanshiPoriya/Personal-Finance-Categorizer-Project/actions/workflows/ci.yml/badge.svg)](https://github.com/HetanshiPoriya/Personal-Finance-Categorizer-Project/actions/workflows/ci.yml)
+
 Upload a bank or UPI statement (PDF/CSV). The app extracts every transaction,
 **categorizes** it with an ML model, **flags unusual spending**, **detects
 subscriptions and recurring payments**, and **forecasts next month's spending**
@@ -223,6 +225,12 @@ python scripts/make_report.py  # monthly PDF report
 pytest                         # tests
 ruff check .                   # lint
 ```
+
+CI runs the lint and the full suite on Python 3.10 and 3.13, exercises the
+pipeline end to end from the command line (generate, train, import, report),
+and fails the build if a database, a raw statement or a PDF outside
+`tests/fixtures/` and `sample_data/` is ever tracked — the one mistake in this
+project that cannot be undone.
 
 With no statements imported, start on the **Upload** page and load one of the
 synthetic demo statements from `sample_data/`.

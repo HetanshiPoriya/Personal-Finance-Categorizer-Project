@@ -54,6 +54,32 @@ LEGAL_SUFFIXES = (
     "PAYMENT",
 )
 
+#: Bank and PSP names. These appear in almost every UPI narration as the rail
+#: that carried the money, not as the party that received it:
+#: ``UPI-VIKRAM SINGH-9879852004@apl-SBIN0000001-...-Paytm`` names three banks
+#: and no merchant.
+#:
+#: They are *not* in RAIL_WORDS, because they must survive cleaning: several
+#: real merchants are a bank name plus a distinguishing word (``HDFC ERGO``,
+#: ``SBI CARD``, ``ICICI PRUDENTIAL``), and stripping the bank would destroy
+#: them. They are rejected only when a bank name is the *whole* of the merchant
+#: candidate.
+#:
+#: Without this, a bare ``HDFC`` fuzzy-matched the alias ``HDFCL`` at 88.9 -
+#: one character of difference in a five-character string is cheap enough to
+#: clear the threshold - and every narration mentioning HDFC as the rail was
+#: confidently categorized as an EMI payment.
+BANK_WORDS = frozenset(
+    {
+        "HDFC", "ICICI", "SBI", "SBIN", "AXIS", "KOTAK", "YESBANK", "YES",
+        "IDFC", "INDUSIND", "BOB", "PNB", "CANARA", "UNION", "RBL", "IDBI",
+        "FEDERAL", "KARNATAKA", "UCO", "CBI", "IOB", "BANDHAN", "AUBANK",
+        "PAYTM", "PHONEPE", "GPAY", "AMAZONPAY", "MOBIKWIK", "FREECHARGE",
+        "BHIM", "JUPITER", "FI", "NIYO", "SLICE",
+        "BANK", "BANKLTD",
+    }
+)
+
 #: Payment-rail words that appear inside narrations but are not merchant names.
 RAIL_WORDS = frozenset(
     {
@@ -309,6 +335,13 @@ def normalize_merchant(
                     how="handle",
                 )
 
+    # A bank name on its own is the rail, not the payee. It is only rejected
+    # here, after the exact lookups above, so a bank that really is a listed
+    # merchant still resolves - and only when the bank name is the whole
+    # candidate, so HDFC ERGO and SBI CARD are untouched.
+    if cleaned and cleaned in BANK_WORDS:
+        return MerchantMatch(name=cleaned, cleaned=cleaned, category=None, score=0.0)
+
     if cleaned:
         hit = _fuzzy_lookup(cleaned, threshold, min_length)
         if hit is not None:
@@ -331,6 +364,7 @@ def clear_cache() -> None:
 
 
 __all__ = [
+    "BANK_WORDS",
     "CITY_WORDS",
     "LEGAL_SUFFIXES",
     "RAIL_WORDS",

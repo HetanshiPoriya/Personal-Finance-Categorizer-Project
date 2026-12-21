@@ -10,7 +10,7 @@ Phases 0 through 6 are committed and pushed.
 
 ## Verification at the last full run
 
-- `python -m pytest -q` - **757 passing, 0 failing** (one strict xfail, a recorded known gap)
+- `python -m pytest -q` - **768 passing, 0 failing**
 - `python -m ruff check .` - **All checks passed**
 
 Both were run after the Phase 6 commit, with every dashboard page included.
@@ -148,9 +148,32 @@ categorizer bugs**, which is the argument for having built it:
   `SBI FUNDS` at once and the winner was list order. Fuzzy matches now require
   the alias's tokens to be covered by the probe.
 
-Both have regression tests. A third, narrower gap (a bare bank token matching a
-one-character-different alias) is recorded as a strict xfail so it cannot
-silently disappear.
+All three have regression tests. The third - a bare bank token matching a
+one-character-different alias (`HDFC` against `HDFCL`) - was fixed where it
+belonged, in the vocabulary rather than the matcher: a bank name on its own is
+the payment rail, not the payee, and `UPI-VIKRAM SINGH-...-SBIN0000001-...-Paytm`
+names three banks and no merchant. `BANK_WORDS` is checked only after the exact
+lookups and only when the bank name is the *whole* candidate, so `HDFC ERGO`,
+`SBI CARD` and the listed `HDFCL` abbreviation all still resolve.
+
+### Continuous integration
+
+`.github/workflows/ci.yml`. Tests that only run when someone remembers to run
+them stop being run.
+
+- **test**: lint and the full suite on Python 3.10 and 3.13. The floor is tested
+  because pyproject claims it, and an untested claim is a guess - no 3.11-only
+  feature is used anywhere, but a dependency can drop a version without the
+  code changing.
+- **pipeline**: generate sample data, train, import a statement, build a report,
+  all from the command line. The unit tests exercise these in pieces but never
+  as a whole.
+- **no-financial-data**: fails if a database, a raw statement, a labelling sheet
+  or a PDF outside `tests/fixtures/` and `sample_data/` is tracked. Cheap to
+  run, and the cost of being wrong is permanent.
+
+Every step was run locally before committing, except the 3.10 leg, which cannot
+be checked without that interpreter.
 
 ### Deployment
 
