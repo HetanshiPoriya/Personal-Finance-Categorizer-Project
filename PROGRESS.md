@@ -6,14 +6,14 @@ Where the build has reached, and what to pick up next. Updated 21 December 2026.
 
 `https://github.com/HetanshiPoriya/Personal-Finance-Categorizer-Project`, branch `main`.
 
-Phases 0 through 5 are committed and pushed. Phase 6 has not been started.
+Phases 0 through 6 are committed and pushed.
 
 ## Verification at the last full run
 
-- `python -m pytest -q` - **669 passing, 0 failing**
+- `python -m pytest -q` - **733 passing, 0 failing**
 - `python -m ruff check .` - **All checks passed**
 
-Both were run after the Phase 5 commit, with every dashboard page included.
+Both were run after the Phase 6 commit, with every dashboard page included.
 
 ## What is done
 
@@ -91,18 +91,42 @@ launched on its own, and `Home.py` linked to `pages/7_Forecast.py`, which does
 not exist. Both are fixed; the link now degrades to a caption rather than
 taking the page down.
 
-## Phase 6 - not started
+### Phase 6 - report export and questions
 
-- PDF report export - a monthly summary a person could actually send to
-  someone.
-- Natural-language questions over the transactions (the bonus feature in the
-  spec): "how much did I spend on food in October".
-- A demo deployment.
-- README screenshots and an architecture diagram.
+- **PDF report** (`src/fincat/report/monthly.py`): a month on one or two pages -
+  summary against the previous month, category breakdown, top merchants,
+  flagged activity with reasons, recurring commitments with their yearly cost,
+  and the forecast with its range. Built from the same analytics objects the
+  dashboard uses, so the figures agree; the tests assert that the report's
+  spend total matches consumption rather than all debits. Also available as
+  `python scripts/make_report.py`.
+- **Questions** (`src/fincat/ask/query.py`): plain-English questions over the
+  transactions, answered by an explicit grammar rather than an LLM. Handles a
+  category, a merchant, a period and five measures; refuses anything outside
+  that rather than answering a misreading. Every answer carries the filter and
+  the matching rows.
+- Two new pages: `app/pages/9_Ask.py` and `app/pages/10_Report.py`, both
+  covered by the page smoke tests.
 
-The end-to-end test over a full synthetic year is already covered by
-`tests/test_app_pages.py`, which runs the generator through normalize,
-features, categorization and the analytics into every page.
+Two analytics bugs were found by reading the generated report rather than by
+testing:
+
+- The recurring detector ranked candidate runs by length first, so a run that
+  was one payment longer because it had swallowed an unrelated Rs 330 charge
+  beat the clean run of monthly Rs 1,400 electricity bills - and then reported
+  the bill as having dropped 80 percent. Runs are now scored by length divided
+  by variation.
+- `amount_changed` fired on any move over 5 percent, which made it a false
+  positive on every variable utility bill. It now also has to exceed twice the
+  payment's own normal variation, so Netflix's 649 to 699 rise is reported and
+  an electricity bill coming in 20 percent low is not.
+
+## Still open
+
+- A demo deployment. The app runs locally; publishing it needs an account that
+  only the repository owner can set up.
+- README screenshots. The pages render, but no images have been captured.
+- The interview questions in section 14 of the spec have not been written up.
 
 ## Notes for whoever picks this up
 

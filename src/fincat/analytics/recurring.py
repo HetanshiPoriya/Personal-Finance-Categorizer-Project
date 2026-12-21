@@ -332,7 +332,7 @@ def detect_recurring(
         # Every candidate is scored rather than taking the first that passes:
         # the longest run is not always the right one.
         selected: list[int] | None = None
-        best_score: tuple[int, float] | None = None
+        best_score: float | None = None
 
         candidate_pools: list[list[int]] = _amount_clusters(
             all_amounts, min_size=min_occurrences
@@ -353,7 +353,13 @@ def detect_recurring(
                 effective_cv = min(cv, recent_cv)
                 if effective_cv > cv_max_variable:
                     continue
-                score = (len(positions), -effective_cv)
+                # Length divided by variation, rather than length first. A run
+                # that is one payment longer because it swallowed an unrelated
+                # charge is worse than the shorter clean run: ranking on length
+                # alone let a 330 rupee one-off stand in for a 1,444 rupee
+                # electricity bill, and then reported the bill as having
+                # dropped by 80 percent.
+                score = len(positions) / (1.0 + effective_cv)
                 if best_score is None or score > best_score:
                     best_score, selected = score, positions
 
@@ -391,11 +397,18 @@ def detect_recurring(
         # before it, rather than by the spread of the whole series: a rise from
         # 649 to 699 barely moves the variation but is exactly what the user
         # wants told.
+        #
+        # The move also has to be large relative to how much this payment
+        # normally wobbles. An electricity bill that swings 17% month to month
+        # has not been repriced when it comes in 20% low, and saying so would
+        # make the alert worthless on exactly the payments people watch most.
         earlier = amounts[:-1] or amounts
         baseline = float(statistics.median(earlier))
-        amount_changed = (
-            baseline > 0 and abs(amounts[-1] - baseline) / baseline > 0.05
+        earlier_variation = _coefficient_of_variation(earlier)
+        relative_change = (
+            abs(amounts[-1] - baseline) / baseline if baseline > 0 else 0.0
         )
+        amount_changed = relative_change > max(0.05, 2.0 * earlier_variation)
 
         # --- is the timing regular? ---------------------------------------
         gaps = [(b - a).days for a, b in zip(dates, dates[1:], strict=False)]

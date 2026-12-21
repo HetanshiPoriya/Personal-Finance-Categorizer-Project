@@ -38,6 +38,8 @@ PAGES = [
     APP / "pages" / "6_Forecast.py",
     APP / "pages" / "7_Budgets.py",
     APP / "pages" / "8_Model.py",
+    APP / "pages" / "9_Ask.py",
+    APP / "pages" / "10_Report.py",
 ]
 
 PAGE_IDS = [page.stem for page in PAGES]

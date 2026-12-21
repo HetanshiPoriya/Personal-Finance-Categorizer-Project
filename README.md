@@ -49,10 +49,16 @@ PDF / CSV
    │
    ▼
 6. Storage (SQLite)         transactions, corrections, rules, budgets
-   │
+   │                        (a user correction is never overwritten)
    ▼
-   Streamlit dashboard
+7. Outputs                  dashboard · PDF report · questions
 ```
+
+Every stage is addressable on its own: the parsers take a file and return a
+frame, the categorizer takes a frame and returns a frame, and the analytics
+take a frame and return plain dataclasses. The dashboard, the PDF report and
+the question answering all read those same objects, so there is one definition
+of "last month's spending" rather than three that drift apart.
 
 ---
 
@@ -68,7 +74,7 @@ Built in phases; this table tracks what actually works.
 | 3 | Categorizer: rules + TF-IDF/LR, evaluation, feedback loop | ✅ done |
 | 4 | Analytics: recurring, anomalies, forecasting, budgets | ✅ done |
 | 5 | Streamlit dashboard | ✅ done |
-| 6 | Report export, natural-language questions, demo deployment | 🔜 |
+| 6 | PDF report export, natural-language questions | ✅ done |
 
 ---
 
@@ -121,6 +127,35 @@ budgeting app must not have.
 
 ---
 
+## Answering questions
+
+The spec for this project called for sending the question to an LLM and having
+it write a pandas query. It is built with an explicit grammar instead, and the
+trade is deliberate.
+
+Against the grammar: it understands a narrower range of questions - a category,
+a merchant, a period, and one of five measures.
+
+For it:
+
+- **The data stays here.** Sending narrations to an API to work out that "food
+  in October" means `category == 'Food & dining'` would trade the whole premise
+  of the project for a convenience.
+- **A wrong answer is visible.** A generated query can quietly sum credits into
+  a spend total or count an SIP as consumption, and the person reading the
+  number has no way to tell. Here, a question that cannot be read is refused,
+  with a list of what does work.
+- **It is testable.** Every question shape has a test asserting the figure it
+  returns against a frame with known totals. A model's output does not support
+  that.
+
+Every answer shows the filter it ran and the rows it matched, so the figure can
+be checked rather than trusted. "Spending" means consumption, matching the rest
+of the dashboard, so an investment or a transfer to savings is excluded - unless
+the question names that category, in which case it is what was asked for.
+
+---
+
 ## Categories
 
 16 categories, defined in [`configs/categories.yaml`](configs/categories.yaml):
@@ -159,6 +194,7 @@ Optional extras: `ml` (LightGBM), `forecast` (Prophet).
 
 ```bash
 streamlit run app/Home.py      # dashboard
+python scripts/make_report.py  # monthly PDF report
 pytest                         # tests
 ruff check .                   # lint
 ```
@@ -179,6 +215,8 @@ synthetic demo statements from `sample_data/`.
 | Forecast | Next month's likely spend, its range, and how the method beat the baseline |
 | Budgets | Monthly limits, progress, and the projected overrun |
 | Model | How the three layers divide the work; retrain; manage rules |
+| Ask | Questions in plain English, each answer showing the query behind it |
+| Report | Export a month as a PDF |
 
 Every page is covered by a smoke test that runs it against both an empty
 database and a full synthetic year (`tests/test_app_pages.py`). Dashboard code

@@ -7,6 +7,10 @@ data/labeled/
 *.ofx
 *.qif
 
+# Generated reports: these contain real spending, and the PDF rule above
+# already covers them, but naming the directory makes the intent explicit.
+reports/
+
 # Databases
 *.db
 *.sqlite
