@@ -184,13 +184,24 @@ def _find_header_row(rows: list[list[str]], max_scan: int = 25) -> int:
     return best_row
 
 
+#: Leading bytes of a modern spreadsheet (.xlsx/.xlsm are zip archives) and of
+#: the obsolete OLE2 .xls format, which no declared dependency can read.
+_XLSX_MAGIC = b"PK\x03\x04"
+_XLS_MAGIC = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
+
+
+def _looks_like_xlsx(data: bytes) -> bool:
+    """True if ``data`` begins like a zip archive, as .xlsx and .xlsm do."""
+    return data[:4] == _XLSX_MAGIC
+
+
 class CsvStatementParser(StatementParser):
-    """Parses ``.csv``, ``.txt``, ``.xls`` and ``.xlsx`` statements."""
+    """Parses ``.csv``, ``.tsv``, ``.txt``, ``.xlsx`` and ``.xlsm`` statements."""
 
     bank_name = "CSV"
     priority = 10
 
-    SUFFIXES = {".csv", ".txt", ".tsv", ".xls", ".xlsx", ".xlsm"}
+    SUFFIXES = {".csv", ".txt", ".tsv", ".xlsx", ".xlsm"}
 
     def can_parse(self, first_page_text: str) -> bool:
         # Dispatch for CSV is by file extension, handled in loader.py.
@@ -198,23 +209,49 @@ class CsvStatementParser(StatementParser):
 
     # -- reading -----------------------------------------------------------
 
+    def _read_excel(self, data: bytes) -> pd.DataFrame:
+        """Read a spreadsheet, finding the header row the same way CSV does."""
+        try:
+            raw = pd.read_excel(io.BytesIO(data), header=None, dtype=str)
+        except ImportError as exc:  # openpyxl is declared, but may be absent
+            raise ParseError(
+                "Reading spreadsheets needs the 'openpyxl' package, which is "
+                "not installed. Install it with `pip install openpyxl`, or save "
+                "the statement as CSV and upload that."
+            ) from exc
+        if raw.empty:
+            raise ParseError("The spreadsheet is empty.")
+        rows = raw.fillna("").astype(str).values.tolist()
+        header_row = _find_header_row(rows)
+        return pd.read_excel(io.BytesIO(data), header=header_row, dtype=str)
+
     def _read_table(self, source: Any) -> pd.DataFrame:
         path = Path(source) if isinstance(source, (str, Path)) else None
 
-        if path is not None and path.suffix.lower() in {".xls", ".xlsx", ".xlsm"}:
-            raw = pd.read_excel(path, header=None, dtype=str)
-            rows = raw.fillna("").astype(str).values.tolist()
-            header_row = _find_header_row(rows)
-            table = pd.read_excel(path, header=header_row, dtype=str)
-            return table
-
+        # Read the bytes first, so Excel is recognised by content rather than by
+        # extension. An upload arrives as a stream with no path, so dispatching
+        # on the suffix alone would send a spreadsheet down the CSV branch and
+        # decode zip bytes as text.
+        raw_bytes: bytes | None = None
         if path is not None:
-            text = path.read_text(encoding="utf-8-sig", errors="replace")
+            raw_bytes = path.read_bytes()
         elif isinstance(source, bytes):
-            text = source.decode("utf-8-sig", errors="replace")
+            raw_bytes = source
         elif hasattr(source, "read"):
             data = source.read()
-            text = data.decode("utf-8-sig", errors="replace") if isinstance(data, bytes) else str(data)
+            raw_bytes = data if isinstance(data, bytes) else str(data).encode("utf-8")
+
+        if raw_bytes is not None and _looks_like_xlsx(raw_bytes):
+            return self._read_excel(raw_bytes)
+        if raw_bytes is not None and raw_bytes[:8] == _XLS_MAGIC:
+            raise ParseError(
+                "This is an old-format .xls file, which cannot be read. Open it "
+                "in a spreadsheet program and save it as .xlsx or .csv, then "
+                "upload that."
+            )
+
+        if raw_bytes is not None:
+            text = raw_bytes.decode("utf-8-sig", errors="replace")
         else:
             text = str(source)
 

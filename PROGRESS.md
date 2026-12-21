@@ -215,6 +215,43 @@ place, along with two things that came out of writing the guide:
 Verified by running the app for real, not only through AppTest: all eleven
 routes return 200 over HTTP with nothing in the server log.
 
+### Spreadsheet uploads
+
+Running coverage for the first time put `csv_parser.py` at the bottom of the
+list, and the uncovered lines turned out to be the whole Excel branch. Pulling
+on that found two real faults behind an advertised feature.
+
+The Upload page offered `.xls` and `.xlsx` in its file picker, but `openpyxl`
+was never a declared dependency and was not installed, so `pd.read_excel` would
+have raised `ImportError` on the first spreadsheet anyone uploaded. Worse, the
+branch was selected by `Path(source).suffix`, and an upload arrives as a
+file-like object with no path at all - so a spreadsheet fell through to the CSV
+branch, where its zip bytes were decoded as UTF-8 text. The feature could not
+have worked from the app under any circumstances; only a direct call with a
+path would have reached the Excel code, and that would then have failed on the
+missing dependency.
+
+Both are fixed:
+
+- `openpyxl>=3.1` is declared in `pyproject.toml` and `requirements.txt`.
+- The format is detected from the **leading bytes**, not the extension, so
+  paths, raw bytes and streams all take the same route. A CSV misnamed
+  `.xlsx` is still read as a CSV, because content wins over the extension.
+- `.xls` is no longer offered anywhere. Reading the obsolete OLE2 format needs
+  `xlrd`, and the ".xls" files Indian banks actually export are usually HTML in
+  disguise that `xlrd` cannot read either. A file whose bytes match the OLE2
+  signature now gets an error telling the reader to re-save it as `.xlsx` or
+  CSV, rather than a confusing parse failure.
+- A missing `openpyxl` is caught and reported as a sentence about installing
+  it, rather than a raw `ImportError` reaching the page.
+
+Seven tests cover it: a path, a stream, raw bytes, a preamble above the header,
+the misnamed-CSV case, the `.xls` message, and the fact that `.xls` is gone
+from the accepted suffixes. The lesson worth keeping is that the test suite
+only ever exercised the file types it was written for - the file picker had
+quietly promised a third one for weeks, and nothing failed, because nothing
+asked.
+
 ## Still open
 
 - **Pressing the button on a deployment.** Everything needed is committed, but
@@ -247,5 +284,10 @@ routes return 200 over HTTP with nothing in the server log.
 - `Database.in_memory()` is not usable in tests: every method opens its own
   connection, so an in-memory database is discarded between calls. The storage
   tests use a `tmp_path` file.
+- Spreadsheets are detected by their **leading bytes**, not their extension,
+  because an upload is a stream with no path. If you add a format, add it to
+  `CsvStatementParser.SUFFIXES`, to the `st.file_uploader` list on the Upload
+  page, and to a test - all three, or the picker will promise something the
+  parser cannot deliver.
 - Never commit real financial data. The demo data in `sample_data/` is fully
   synthetic and the generator is in `src/fincat/synthetic/`.

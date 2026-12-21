@@ -139,7 +139,7 @@ def _process(source, *, filename: str, password: str | None) -> None:
 
 uploaded = st.file_uploader(
     "Statements",
-    type=["pdf", "csv", "tsv", "txt", "xls", "xlsx"],
+    type=["pdf", "csv", "tsv", "txt", "xlsx", "xlsm"],
     accept_multiple_files=True,
     help="Several files can be uploaded at once; overlapping months are deduplicated.",
 )
@@ -203,6 +203,8 @@ with st.expander("Which banks are supported?"):
         **CSV and Excel** exports work for any bank: column names are matched by
         similarity, so `Withdrawal Amt.`, `Debit` and `Dr Amount` are all
         understood, and the account-holder preamble above the table is skipped.
+        Spreadsheets must be `.xlsx` or `.xlsm`. The obsolete `.xls` format
+        cannot be read - open it and save it as `.xlsx` or CSV first.
 
         **Password-protected PDFs** are supported. Enter the password above.
         """

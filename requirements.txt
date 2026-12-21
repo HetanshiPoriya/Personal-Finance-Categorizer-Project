@@ -13,5 +13,6 @@ rapidfuzz>=3.9
 scikit-learn>=1.5
 joblib>=1.4
 reportlab>=4.0
+openpyxl>=3.1
 streamlit>=1.33
 plotly>=5.20

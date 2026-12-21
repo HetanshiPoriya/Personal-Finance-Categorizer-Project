@@ -40,7 +40,7 @@ def load_statement(
             "Could not tell the file type. Pass filename= so the extension is known."
         )
     raise ParseError(
-        f"Unsupported file type {suffix!r}. Supported: PDF, CSV, TSV, XLS, XLSX."
+        f"Unsupported file type {suffix!r}. Supported: PDF, CSV, TSV, XLSX."
     )
 
 

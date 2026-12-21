@@ -2,11 +2,18 @@
 
 from __future__ import annotations
 
+import io
+
 import pandas as pd
 import pytest
 
 from fincat.parsing.base import ParseError
-from fincat.parsing.csv_parser import match_headers, normalize_header, parse_csv
+from fincat.parsing.csv_parser import (
+    CsvStatementParser,
+    match_headers,
+    normalize_header,
+    parse_csv,
+)
 from fincat.parsing.loader import load_statement
 from fincat.schema import CREDIT, DEBIT
 
@@ -217,3 +224,85 @@ def test_parsed_statement_date_range(tmp_path):
     start, end = result.date_range
     assert start == pd.Timestamp("2026-12-01")
     assert end == pd.Timestamp("2026-12-07")
+
+
+class TestExcel:
+    """The Upload page offers .xlsx, so it has to actually work.
+
+    Excel is detected by content, not by extension: an upload arrives as a
+    stream with no path, and dispatching on the suffix alone used to send a
+    spreadsheet down the CSV branch, where zip bytes were decoded as text.
+    """
+
+    @staticmethod
+    def _xlsx_bytes(preamble_rows: int = 0) -> bytes:
+        """Build a spreadsheet statement, optionally with junk rows on top."""
+        rows = [["HDFC BANK LIMITED - Statement of Account", "", "", "", ""]][
+            :preamble_rows
+        ]
+        rows += [
+            ["Date", "Narration", "Withdrawal Amt.", "Deposit Amt.", "Closing Balance"],
+            ["01/12/2026", "NEFT-SBIN0001234-ACME CORP-SALARY DEC", "", "92000.00", "140000.00"],
+            ["03/12/2026", "UPI-SWIGGY-swiggy.food@ybl-YESB0000001-412345-Pay", "450.00", "", "139550.00"],
+            ["05/12/2026", "NETFLIX.COM", "649.00", "", "138901.00"],
+        ]
+        buffer = io.BytesIO()
+        pd.DataFrame(rows).to_excel(buffer, header=False, index=False)
+        return buffer.getvalue()
+
+    def test_reads_an_xlsx_from_a_path(self, tmp_path):
+        path = tmp_path / "statement.xlsx"
+        path.write_bytes(self._xlsx_bytes())
+
+        result = load_statement(path)
+
+        assert result.n_transactions == 3
+        assert result.transactions["narration"].iloc[2] == "NETFLIX.COM"
+        assert result.transactions["amount"].iloc[0] == pytest.approx(92000.00)
+        assert result.transactions["direction"].iloc[0] == CREDIT
+        assert result.transactions["direction"].iloc[1] == DEBIT
+
+    def test_reads_an_xlsx_from_a_stream(self):
+        """This is the upload path: a file-like object with no path at all."""
+        stream = io.BytesIO(self._xlsx_bytes())
+
+        result = load_statement(stream, filename="statement.xlsx")
+
+        assert result.n_transactions == 3
+        assert result.transactions["amount"].iloc[1] == pytest.approx(450.00)
+
+    def test_reads_an_xlsx_from_bytes(self):
+        result = load_statement(self._xlsx_bytes(), filename="statement.xlsx")
+
+        assert result.n_transactions == 3
+
+    def test_skips_preamble_rows_above_the_header(self):
+        result = load_statement(self._xlsx_bytes(preamble_rows=1), filename="s.xlsx")
+
+        assert result.n_transactions == 3
+        assert "Narration" not in result.transactions["narration"].tolist()
+
+    def test_a_misnamed_csv_is_still_read_as_csv(self, tmp_path):
+        """Content wins over extension, so a CSV named .xlsx still parses."""
+        path = tmp_path / "actually_csv.xlsx"
+        path.write_text(SBI_CSV, encoding="utf-8")
+
+        result = load_statement(path)
+
+        assert result.n_transactions == 2
+
+    def test_old_format_xls_says_what_to_do_about_it(self, tmp_path):
+        """No declared dependency reads OLE2 .xls, so say so plainly."""
+        path = tmp_path / "statement.csv"  # suffix the loader accepts
+        path.write_bytes(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\x00" * 64)
+
+        with pytest.raises(ParseError, match="save it as .xlsx or .csv"):
+            load_statement(path)
+
+    def test_xls_is_no_longer_advertised(self):
+        """Dropped from the accepted suffixes, because it cannot be read."""
+        assert ".xls" not in CsvStatementParser.SUFFIXES
+        assert ".xlsx" in CsvStatementParser.SUFFIXES
+
+        with pytest.raises(ParseError, match="Unsupported file type"):
+            load_statement(b"anything", filename="statement.xls")
