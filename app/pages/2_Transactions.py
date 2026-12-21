@@ -26,6 +26,7 @@ import streamlit as st  # noqa: E402
 
 from fincat.categorize.rules import MatchOn, UserRule  # noqa: E402
 from fincat.config import load_settings  # noqa: E402
+from fincat.privacy import anonymize_frame  # noqa: E402
 from fincat.schema import CREDIT, DEBIT, SOURCE_USER  # noqa: E402
 from state import (  # noqa: E402
     category_options,
@@ -255,10 +256,31 @@ if left.button(
 # --------------------------------------------------------------------------- #
 
 st.divider()
+
+anonymize = st.checkbox(
+    "Remove identifying details",
+    value=bool(load_settings().get("privacy.anonymize_on_export", True)),
+    help=(
+        "Takes out the narration for person-to-person transfers, masks personal "
+        "UPI handles, replaces people's names with pseudonyms, and clears "
+        "reference numbers and the account mask. Amounts, dates and categories "
+        "are kept. Turn it off to export your own data in full."
+    ),
+)
+
+export = view
+if anonymize:
+    export, anonymization = anonymize_frame(view)
+    st.caption(anonymization.summary())
+
 st.download_button(
     "Download this view as CSV",
-    data=view.to_csv(index=False).encode("utf-8"),
-    file_name="transactions.csv",
+    data=export.to_csv(index=False).encode("utf-8"),
+    file_name="transactions-anonymized.csv" if anonymize else "transactions.csv",
     mime="text/csv",
-    help="Exactly the rows shown above, with every column.",
+    help=(
+        "The rows shown above, with identifying details removed."
+        if anonymize
+        else "Exactly the rows shown above, with every column."
+    ),
 )

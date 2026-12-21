@@ -215,7 +215,7 @@ source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -e ".[app,dev]"
 ```
 
-Optional extras: `ml` (LightGBM), `forecast` (Prophet).
+Optional extra: `ml` (LightGBM), for comparing the categorizer against a gradient-boosted model.
 
 ## Run
 

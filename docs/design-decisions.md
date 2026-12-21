@@ -385,6 +385,17 @@ So the build uses **six simple methods, backtested, with a baseline that has to
 be beaten**: moving average (the baseline), last value, median, damped trend,
 linear trend, and seasonal naive.
 
+That claim was true of the code and false of the shipped configuration for most
+of the build. `forecast.models` in `configs/settings.yaml` listed only three of
+the six, plus a `lightgbm` entry that is not a method in this module and was
+filtered out in silence - so in practice three competed, not six. Measured on
+96 category series from eight synthetic profiles, the three that were switched
+off win outright on 33 of them (median 17, last value 11, damped trend 5), and
+restoring them cut mean backtest MAE by 3.1% against the shipped config. The
+list now contains exactly the six, and a test fails if a method is implemented
+but left out of the config, or configured but not implemented - which is what
+let the mismatch survive.
+
 What makes it work with so little data:
 
 - **Walk-forward backtesting.** Predict each month using only the months before
@@ -490,8 +501,36 @@ decisions follow from it rather than being bolted on:
   that would matter if it ended up somewhere unintended.
 - **Deleting means deleting.** "Start over" clears transactions *and* their
   corrections, so a correction does not outlive the transaction it describes.
+- **Exports can be scrubbed, and by default are.** A CSV export carries the raw
+  bank narration, which is the most identifying field in the table: it names
+  counterparties. Both CSV exports offer "Remove identifying details", on by
+  default, which removes the narration for person-to-person transfers, masks
+  the local part of personal UPI handles, replaces people's names with stable
+  pseudonyms, and clears reference numbers and the account mask. Amounts, dates
+  and categories survive, because they are what the export is for and none of
+  them names anybody. Businesses are left alone: `NETFLIX.COM` identifies a
+  company, and removing it would make the file useless for checking a
+  categorization.
+
+  **This was a real bug, not a feature plan.** `privacy.anonymize_on_export:
+  true` sat in `configs/settings.yaml` from the scaffolding onward and nothing
+  ever read it, so every export left with full narrations while the config said
+  otherwise. A privacy setting that does nothing is worse than no setting,
+  because it invites someone to share a file believing it was scrubbed. It was
+  found by auditing declared settings against the settings the code actually
+  reads, and `tests/test_project_claims.py` now fails if any setting goes dead
+  again.
 
 **What this does not cover.** The SQLite database is unencrypted on disk, so the
 protection is the operating system's file permissions and nothing more. Full-disk
 encryption is the realistic mitigation for a local-only app; database-level
 encryption would be the next step if it were ever to run anywhere shared.
+
+The export scrub is also only as good as the `is_person` signal it keys off. On
+the synthetic data it missed none of 206 genuine person-to-person rows across
+3,393 transactions, and over-flagged 64 businesses - which errs in the safe
+direction, costing some usefulness rather than privacy. But that signal was
+built against this generator's notion of a person, so it is the same circularity
+that keeps rule 3 open: it shows the wiring is right, not that coverage holds on
+a real statement. Anyone sharing an export of their own data should read it
+first.

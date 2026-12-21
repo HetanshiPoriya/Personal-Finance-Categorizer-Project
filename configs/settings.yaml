@@ -22,7 +22,8 @@ merchant_matching:
   min_token_length: 4                # don't fuzzy-match very short tokens
 
 categorizer:
-  # Layer 3 model. One of: tfidf_lr | lightgbm | distilbert
+  # Layer 3 model, used as the default for scripts/train_categorizer.py.
+  # One of: tfidf_lr | lightgbm (lightgbm needs `pip install "fincat[ml]"`).
   model: tfidf_lr
   confidence_threshold: 0.70         # below this -> "Needs review"
   retrain_after_corrections: 50
@@ -55,11 +56,18 @@ anomalies:
   monthly_ratio_threshold: 1.5       # >150% of trailing 3-month average
 
 forecast:
-  min_months_for_seasonal_naive: 13
   backtest_months: 4                 # months held out when choosing a model
-  horizon_months: 1
-  interval_quantiles: [0.1, 0.9]
-  models: ["moving_average", "seasonal_naive", "linear_trend", "lightgbm"]
+  # Every method in fincat.analytics.forecast.METHODS. A name not listed here
+  # never competes, so leaving one out silently weakens the forecast: median,
+  # last_value and damped_trend together win on about a third of category
+  # series. "moving_average" is the baseline and must stay.
+  models:
+    - moving_average
+    - last_value
+    - median
+    - damped_trend
+    - linear_trend
+    - seasonal_naive
   # Recurring payments are added deterministically instead of being forecast.
   add_recurring_separately: true
 
@@ -69,8 +77,12 @@ budgets:
   upcoming_bill_days: 7
 
 privacy:
-  mask_account_numbers: true
-  store_pdf_passwords: false
+  # Account numbers are always reduced to their last four digits at parse time,
+  # and a PDF password is never written anywhere - both are unconditional, so
+  # neither is a setting. See fincat.parsing.base.extract_account_mask.
+  #
+  # Sets the default state of the "Remove identifying details" checkbox on the
+  # export controls. The person can still override it per export.
   anonymize_on_export: true
   # Set to true on a public deployment. It does not change what the app does
   # with a file; it tells visitors not to upload a real statement to an

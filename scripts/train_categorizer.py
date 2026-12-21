@@ -29,11 +29,17 @@ from fincat.categorize.evaluate import (
     top_confusions,
 )
 from fincat.categorize.models import model_dir, train_model
+from fincat.config import load_settings
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model", default="tfidf_lr", choices=["tfidf_lr", "lightgbm"])
+    parser.add_argument(
+        "--model",
+        default=str(load_settings().get("categorizer.model", "tfidf_lr")),
+        choices=["tfidf_lr", "lightgbm"],
+        help="Defaults to categorizer.model in configs/settings.yaml.",
+    )
     parser.add_argument("--per-merchant", type=int, default=14)
     parser.add_argument("--seed", type=int, default=20261220)
     parser.add_argument("--test-fraction", type=float, default=0.2)

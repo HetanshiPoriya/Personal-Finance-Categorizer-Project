@@ -22,6 +22,8 @@ import pandas as pd  # noqa: E402
 import plotly.express as px  # noqa: E402
 import streamlit as st  # noqa: E402
 
+from fincat.config import load_settings  # noqa: E402
+from fincat.privacy import anonymize_frame  # noqa: E402
 from fincat.schema import DEBIT  # noqa: E402
 from state import (  # noqa: E402
     analytics,
@@ -122,21 +124,50 @@ if anomalies:
     if len(shown) > 40:
         st.caption(f"{len(shown) - 40} more not shown. Narrow the filter to see them.")
 
+    flags = pd.DataFrame(
+        {
+            "date": [a.date.date() for a in anomalies],
+            "merchant": [a.merchant for a in anomalies],
+            "category": [a.category for a in anomalies],
+            "amount": [a.amount for a in anomalies],
+            "kind": [a.kind for a in anomalies],
+            "reason": [a.reason for a in anomalies],
+            "score": [a.score for a in anomalies],
+            "narration": [a.narration for a in anomalies],
+        }
+    )
+
+    anonymize_flags = st.checkbox(
+        "Remove identifying details",
+        value=bool(load_settings().get("privacy.anonymize_on_export", True)),
+        help=(
+            "A flagged transfer to an individual carries their name in the "
+            "narration. This takes those out and leaves the amounts, dates and "
+            "reasons intact."
+        ),
+        key="anonymize_anomaly_export",
+    )
+
+    export_flags = flags
+    if anonymize_flags:
+        # is_person is not carried on an Anomaly, so recover it from the frame
+        # the flags were computed from, matched on the narration.
+        person_by_narration = (
+            frame.set_index("narration")["is_person"].to_dict()
+            if "is_person" in frame.columns
+            else {}
+        )
+        export_flags = flags.assign(
+            is_person=flags["narration"].map(person_by_narration).fillna(False)
+        )
+        export_flags, flag_report = anonymize_frame(export_flags, rehash_ids=False)
+        export_flags = export_flags.drop(columns=["is_person"])
+        st.caption(flag_report.summary())
+
     st.download_button(
         "Download all flags as CSV",
-        data=pd.DataFrame(
-            {
-                "date": [a.date.date() for a in anomalies],
-                "merchant": [a.merchant for a in anomalies],
-                "category": [a.category for a in anomalies],
-                "amount": [a.amount for a in anomalies],
-                "kind": [a.kind for a in anomalies],
-                "reason": [a.reason for a in anomalies],
-                "score": [a.score for a in anomalies],
-                "narration": [a.narration for a in anomalies],
-            }
-        ).to_csv(index=False).encode("utf-8"),
-        file_name="anomalies.csv",
+        data=export_flags.to_csv(index=False).encode("utf-8"),
+        file_name="anomalies-anonymized.csv" if anonymize_flags else "anomalies.csv",
         mime="text/csv",
     )
 

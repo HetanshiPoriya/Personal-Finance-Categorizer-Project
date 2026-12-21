@@ -252,6 +252,76 @@ only ever exercised the file types it was written for - the file picker had
 quietly promised a third one for weeks, and nothing failed, because nothing
 asked.
 
+### Auditing for promises the code does not keep
+
+The spreadsheet bug suggested a class worth hunting deliberately: a promise made
+in configuration, packaging or the UI that no code honours. Each half works on
+its own, so no unit test fails. Six more turned up.
+
+**1. `pip install` created a command that crashed.** `pyproject.toml` declared
+`[project.scripts] fincat = "fincat.cli:main"`, and `src/fincat/cli.py` has
+never existed. Anyone installing the package got a `fincat` executable that
+died with `ModuleNotFoundError`; it was verified by running the installed
+`fincat.exe`. The spec asks for no CLI and the `scripts/` directory already
+covers every workflow, so the stanza was removed rather than a CLI invented to
+justify it.
+
+**2. An extra that installed a heavy dependency and changed nothing.** The
+`forecast` extra pulled in Prophet, which nothing imports - the forecaster
+deliberately uses six simple methods instead, for reasons set out at length in
+`docs/design-decisions.md`. The README advertised it too. Both removed.
+
+**3. A privacy setting that did nothing.** `privacy.anonymize_on_export: true`
+had sat unread since the scaffolding while all three exports - the transactions
+CSV, the anomalies CSV and the PDF - carried the raw bank narration, which is
+the most identifying field in the table. A setting that claims to anonymize and
+does not is worse than no setting, because it invites someone to share a file
+believing it was scrubbed. Now implemented in `src/fincat/privacy.py` and wired
+to a "Remove identifying details" checkbox on both CSV exports, defaulting from
+the setting. Measured against the generator's ground truth: no genuine
+person-to-person row survived the scrub across 3,393 transactions, with 64
+businesses over-flagged, which errs the safe way.
+
+**4. Two more privacy settings nothing read.** `mask_account_numbers` and
+`store_pdf_passwords` described behaviour that is in fact unconditional -
+account numbers are always cut to four digits at parse time, passwords are
+never written anywhere. Replaced by a comment stating the invariant, because a
+toggle that cannot be toggled is a lie about what is configurable.
+
+**5. `categorizer.model` was never read, and advertised something unbuilt.**
+Its comment offered `tfidf_lr | lightgbm | distilbert`; there is no DistilBERT
+anywhere in the project. The key is now the default for
+`scripts/train_categorizer.py --model`, and the comment names only what exists.
+
+**6. The forecaster was quietly running at half strength.** This is the one with
+a measurable cost. `forecast.models` listed three of the six implemented
+methods plus a `lightgbm` entry that is not a forecast method here and was
+filtered out in silence, so three competed where the docs claimed six. On 96
+category series from eight synthetic profiles, the three disabled methods win
+outright on 33 of them - median 17, last value 11, damped trend 5 - and turning
+them back on cut mean backtest MAE 3.1% below the shipped configuration. All
+six now compete.
+
+Also: `forecast.horizon_months` and `forecast.interval_quantiles` were dead
+(the horizon is always one month, and intervals come from backtest MAE rather
+than quantiles), and `min_months_for_seasonal_naive: 13` disagreed with the
+hardcoded 12 in the code, which is the correct figure - predicting month 13
+needs 12 months of history, not 13.
+
+**The guard matters more than the fixes.** `tests/test_project_claims.py`
+compares what the project advertises against what it implements: every
+configured forecast method exists and every implemented one is configured,
+every console script resolves to a real module, every optional extra is
+imported by something, every declared dependency covers what is imported,
+`requirements.txt` covers the runtime dependencies, every file type the Upload
+page offers can actually be parsed, and no setting in `settings.yaml` goes
+unread. Each of the six gaps was re-injected one at a time to confirm the
+matching test fails with a message that names the problem; a guard that passes
+vacuously is worth nothing. One honest note recorded in that file: the
+dependency test would *not* have caught the openpyxl gap, because pandas loads
+it as a backend and it appears in no import statement. Only round-tripping a
+real spreadsheet catches that, which is why `tests/test_csv_parser.py` does.
+
 ## Still open
 
 - **Pressing the button on a deployment.** Everything needed is committed, but
