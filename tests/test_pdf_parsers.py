@@ -23,6 +23,7 @@ from fincat.parsing.banks import (
 from fincat.parsing.base import ParseError, PasswordRequiredError
 from fincat.parsing.loader import load_statement
 from fincat.parsing.pdf_base import (
+    _is_password_error,
     has_amount,
     is_noise,
     looks_like_date,
@@ -392,3 +393,51 @@ class TestPdfErrors:
 
         with pytest.raises(ParseError):
             load_statement(path)
+
+
+class TestPasswordErrorDetection:
+    """Password detection must not depend on the wrapper's message text.
+
+    pdfplumber wraps whatever pdfminer raised, and what survives into the
+    wrapper differs by version. On the version developed against, ``str(exc)``
+    is ``"PDFPasswordIncorrect"``; on the older one that Python 3.10 resolves
+    to, it is the empty string. Matching the message alone silently turned
+    "this file needs a password" into "this file is corrupt", which sends the
+    user off to re-download a statement that was never broken. Found by CI on
+    the 3.10 leg, which is the reason for testing the claimed floor.
+    """
+
+    class _Wrapper(Exception):
+        pass
+
+    class _PDFPasswordIncorrect(Exception):
+        pass
+
+    def test_the_message_carries_it(self):
+        assert _is_password_error(self._Wrapper("PDFPasswordIncorrect"))
+
+    def test_an_empty_message_with_a_naming_cause(self):
+        try:
+            try:
+                raise self._PDFPasswordIncorrect("")
+            except self._PDFPasswordIncorrect as inner:
+                raise self._Wrapper("") from inner
+        except self._Wrapper as exc:
+            assert _is_password_error(exc)
+
+    def test_an_encrypted_wording_also_counts(self):
+        assert _is_password_error(self._Wrapper("file has been encrypted"))
+
+    def test_a_corrupt_file_is_not_a_password_problem(self):
+        # Reporting the wrong cause is worse than reporting a vague one: it
+        # tells the user to go and find a password that does not exist.
+        assert not _is_password_error(
+            self._Wrapper("No /Root object! - Is this really a PDF?")
+        )
+
+    def test_a_cycle_in_the_cause_chain_terminates(self):
+        first = self._Wrapper("one")
+        second = self._Wrapper("two")
+        first.__cause__ = second
+        second.__cause__ = first
+        assert _is_password_error(first) is False

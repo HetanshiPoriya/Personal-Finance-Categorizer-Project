@@ -192,14 +192,38 @@ def open_pdf(source: Any, password: str | None = None):
     try:
         return pdfplumber.open(source, password=password or "")
     except Exception as exc:
-        message = str(exc).lower()
-        if "password" in message or "encrypt" in message:
+        if _is_password_error(exc):
             raise PasswordRequiredError(
                 "This statement is password protected. "
                 "Indian e-statements usually use a combination of your name, "
                 "date of birth or customer ID."
             ) from exc
         raise ParseError(f"Could not open the PDF: {exc}") from exc
+
+
+def _is_password_error(exc: BaseException, *, depth: int = 6) -> bool:
+    """Whether this exception means the PDF needs a password.
+
+    pdfplumber wraps whatever pdfminer raised in a ``PdfminerException``, and
+    what survives into the wrapper differs by version. On one version
+    ``str(exc)`` is ``"PDFPasswordIncorrect"``; on an older one it is the empty
+    string, and matching the message alone silently turned "this file needs a
+    password" into "this file is corrupt" - a message that sends the user off
+    to re-download a statement that was never broken.
+
+    The exception *type* names carry the signal on every version tried, so the
+    whole cause chain is inspected rather than only the top-level message.
+    """
+    seen: set[int] = set()
+    current: BaseException | None = exc
+    while current is not None and depth > 0 and id(current) not in seen:
+        seen.add(id(current))
+        haystack = f"{type(current).__name__} {current}".lower()
+        if "password" in haystack or "encrypt" in haystack:
+            return True
+        current = current.__cause__ or current.__context__
+        depth -= 1
+    return False
 
 
 def extract_rows(pdf: Any, *, max_strategies: int = len(TABLE_STRATEGIES)) -> ExtractedTable:
