@@ -298,3 +298,77 @@ class TestSettingsAreRead:
             f"configs/settings.yaml declares {dead}, which no code reads. "
             f"Changing them has no effect. Either wire them up or remove them."
         )
+
+
+class TestLicenseClaims:
+    """A licence named in the README must be one the repository really grants.
+
+    This gap sat in the repo from the first commit: pyproject.toml and the
+    README both said "MIT" and no LICENSE file was ever added. MIT's own terms
+    require its text to travel with the code, so naming it without shipping it
+    grants nothing - while a reader, and GitHub's own sidebar, are told
+    otherwise. The audit that found the other six missed it, because it checked
+    configuration and packaging but never the repository's legal metadata.
+    """
+
+    #: Licences whose text must be present if they are named.
+    NAMED_LICENSES = ("MIT", "Apache", "GPL", "BSD", "MPL", "Unlicense")
+
+    @staticmethod
+    def _license_section() -> str:
+        readme = (PROJECT_ROOT / "README.md").read_text(encoding="utf-8")
+        match = re.search(r"^## License\b(.*?)(?=^## |\Z)", readme, re.S | re.M)
+        assert match, "README.md has no '## License' section"
+        return match.group(1)
+
+    @staticmethod
+    def _license_files() -> list[Path]:
+        return [
+            path
+            for pattern in ("LICENSE*", "COPYING*")
+            for path in PROJECT_ROOT.glob(pattern)
+        ]
+
+    def test_a_named_license_ships_its_text(self):
+        section = self._license_section()
+
+        named = [name for name in self.NAMED_LICENSES if name in section]
+        if not named:
+            return  # no grant claimed; nothing to back up
+
+        assert self._license_files(), (
+            f"README.md's License section names {named}, but the repository has "
+            f"no LICENSE file. Most licences, MIT included, require their text "
+            f"to be distributed with the code, so naming one without shipping "
+            f"it grants nothing while telling readers otherwise."
+        )
+
+    def test_pyproject_and_readme_agree(self):
+        """The two places a licence is stated must not contradict each other."""
+        declared = _pyproject()["project"].get("license")
+        if isinstance(declared, dict):
+            declared_text = str(declared.get("text", ""))
+        else:
+            declared_text = str(declared or "")
+
+        section = self._license_section()
+        for name in self.NAMED_LICENSES:
+            in_pyproject = name.lower() in declared_text.lower()
+            in_readme = name.lower() in section.lower()
+            assert in_pyproject == in_readme, (
+                f"pyproject.toml says license={declared_text!r} and the README's "
+                f"License section {'names' if in_readme else 'does not name'} "
+                f"{name}. The two must agree."
+            )
+
+    def test_an_unlicensed_repo_says_so_plainly(self):
+        """Silence reads as an oversight; 'all rights reserved' reads as a choice."""
+        if self._license_files():
+            return  # a real licence is shipped; nothing to state
+
+        section = self._license_section().lower()
+        assert "all rights reserved" in section, (
+            "The repository ships no LICENSE file, so the work is all rights "
+            "reserved by default. Say that in the README's License section "
+            "rather than leaving a reader to guess."
+        )

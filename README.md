@@ -302,4 +302,17 @@ This is financial data, so the rules are strict:
 
 ## License
 
-MIT
+**All rights reserved.** This repository is public so the work can be read and
+reviewed, but no licence to use, copy, modify or redistribute it is granted.
+
+If you want to use any of it, ask. A permissive licence may be added later;
+the reverse is not possible once one is published, which is why none is
+granted by default.
+
+## No warranty
+
+This software is provided as is, without warranty of any kind, express or
+implied. It parses and summarises financial statements for your own review; it
+is not financial advice, and its categorizations, anomaly flags and forecasts
+are estimates that can be wrong. Check anything that matters against your
+actual statement.

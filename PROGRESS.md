@@ -322,6 +322,37 @@ dependency test would *not* have caught the openpyxl gap, because pandas loads
 it as a backend and it appears in no import statement. Only round-tripping a
 real spreadsheet catches that, which is why `tests/test_csv_parser.py` does.
 
+### A seventh gap: the licence
+
+Asked why the README said MIT, the honest answer was that nobody chose it. It
+went into `pyproject.toml` and `README.md` in the very first commit, `e088266`,
+as scaffolding convention - `license` is a standard slot in a `pyproject.toml`
+and it was filled with the most common value. The spec says nothing about
+licensing and it was never requested.
+
+It was also never made true: no LICENSE file was ever added. MIT requires its
+text to travel with the code, so for sixteen commits the repository named a
+licence it did not grant, while unlicensed work defaults to all rights
+reserved. The audit that found the other six missed this one, because it
+checked configuration, packaging and the UI but never the repository's legal
+metadata.
+
+Resolved in the direction that keeps the most options open: the MIT claim is
+gone from both files, the README states all rights reserved plainly, and a
+separate no-warranty section carries the disclaimer that was the one genuinely
+useful part of MIT here. Licensing is a one-way door - adding a permissive
+licence later is one commit, whereas a published grant cannot be withdrawn from
+copies already distributed under it. The README's License section now states
+only the current grant; the earlier draft explained the history there too,
+which tripped the new guard, correctly, by making the section ambiguous about
+what is actually granted.
+
+`TestLicenseClaims` in `tests/test_project_claims.py` now fails if the README
+names a licence whose text the repository does not ship, if `pyproject.toml`
+and the README disagree, or if an unlicensed repository stays silent about it
+rather than saying so. Re-injecting the original state - MIT in both files, no
+LICENSE - makes two of the three fail with messages naming the problem.
+
 ## Still open
 
 - **Pressing the button on a deployment.** Everything needed is committed, but
