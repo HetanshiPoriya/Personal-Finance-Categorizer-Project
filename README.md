@@ -226,6 +226,19 @@ is actually executed.
 
 ---
 
+## Design decisions
+
+[`docs/design-decisions.md`](docs/design-decisions.md) works through the
+reasoning behind each choice: what broke in PDF parsing and how, why the
+training data had to be rebuilt after the first model scored 0.30 on unseen
+merchants, why the forecast baseline is kept for most categories, and where the
+project's own stated rules are not yet met. The open gap is stated there
+plainly: every number measured so far comes from synthetic data, and a
+hand-labelled set of real transactions is still needed before any accuracy claim
+about real statements.
+
+---
+
 ## Privacy
 
 This is financial data, so the rules are strict:

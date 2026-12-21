@@ -121,12 +121,26 @@ testing:
   payment's own normal variation, so Netflix's 649 to 699 rise is reported and
   an electricity bill coming in 20 percent low is not.
 
+### Section 14 - design decisions
+
+`docs/design-decisions.md` answers all twelve questions from the spec against
+what was actually built, with the measured numbers re-verified rather than
+quoted from memory, and says where the build departs from the spec: no global
+LightGBM forecaster (12 months is 12 points per category, so it would fit
+noise), and no real hand-labelled evaluation set yet.
+
 ## Still open
 
 - A demo deployment. The app runs locally; publishing it needs an account that
   only the repository owner can set up.
 - README screenshots. The pages render, but no images have been captured.
-- The interview questions in section 14 of the spec have not been written up.
+- Evaluation on real, hand-labelled data. This is rule 3 of the spec and the
+  project's one genuine gap: every number measured so far is on synthetic data.
+  The infrastructure exists (`dataset_from_transactions` takes real labelled
+  rows, and the correction log is the collection mechanism), but a few hundred
+  hand-labelled real transactions are still needed before any accuracy claim is
+  made about real statements. It is stated openly in
+  `docs/design-decisions.md` rather than left to be discovered.
 
 ## Notes for whoever picks this up
 
